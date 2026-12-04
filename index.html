@@ -4124,6 +4124,20 @@ function mergePosts(list){
    <meta og:*> tags for THAT post, then sends the human visitor to the post.
    Paste your Worker URL below (no trailing slash). */
 const SHARE_BASE='https://fs-share.foridahmed3800.workers.dev';
+/* Shared link (#blog-ID): puro site dekhao, blog section e scroll koro ar oi post highlight koro.
+   Popup auto-khulle puro screen dhake jay (baki gulo dekha jay na), tai default false.
+   Popup-e khulte chaile true koro. */
+const AUTO_OPEN_SHARED_POST=false;
+let sharedPostId=(function(){const m=location.hash.match(/^#blog-(\d+)$/);return m?Number(m[1]):null;})();
+function showSharedPost(id){
+  sharedPostId=id; renderBlogs();
+  const go=function(){
+    const t=document.getElementById('blog-card-'+id)||document.getElementById('blogs');
+    if(t)t.scrollIntoView({behavior:'smooth',block:'center'});
+  };
+  setTimeout(go,300); setTimeout(go,1500);
+  if(AUTO_OPEN_SHARED_POST)openBlog(id);
+}
 function postUrl(post){
   if(post.link)return new URL(post.link,location.href).href;
   if(SHARE_BASE && SHARE_BASE.indexOf('YOUR-NAME')===-1)return SHARE_BASE+'/p/'+post.id;
@@ -4188,7 +4202,7 @@ async function loadBlogData(){
   }
   renderBlogs();
   if(activeBlogId!==null) openBlog(activeBlogId);
-  else{const m=location.hash.match(/^#blog-(\d+)$/); if(m)openBlog(Number(m[1]));}
+  else{const m=location.hash.match(/^#blog-(\d+)$/); if(m)showSharedPost(Number(m[1]));}
 }
 
 async function toggleReactionFor(postId,type){
@@ -4399,7 +4413,7 @@ function renderBlogs(){
   if(!blogs.length){grid.innerHTML='<div class="blog-empty">No blog posts yet.</div>';return;}
   grid.innerHTML=blogs.map(post=>{
     const st=getState(post.id);
-    return `<article class="blog-card">
+    return `<article class="blog-card${post.id===sharedPostId?' shared-highlight':''}" id="blog-card-${post.id}">
       ${mediaHTML(post)}
       <div class="blog-body">
         <span class="blog-date">${esc(post.date)}</span>
@@ -6421,6 +6435,9 @@ html{scroll-padding-top:calc(var(--fs-header-h,72px) + 8px);}
 })();
 </script>
 
+<style id="fs-shared-css">
+.blog-card.shared-highlight{outline:2px solid #00f56b !important;outline-offset:4px;box-shadow:0 0 0 6px rgba(0,245,107,.12),0 20px 45px rgba(0,245,107,.15) !important;scroll-margin-top:110px}
+</style>
 <style id="fs-dl-css">
 .fs-dl-btn{position:absolute;top:10px;left:10px;z-index:6;display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;padding:8px 13px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font:700 12px/1 system-ui,-apple-system,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(0,0,0,.35);text-decoration:none}
 .fs-dl-btn:hover{background:#00c853;color:#00130a}
