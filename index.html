@@ -3023,6 +3023,7 @@ img, video, iframe, canvas, svg {
         </form>
         <div id="commentList" class="comment-list"></div>
       </div>
+      <div id="blogMore" class="blog-more"></div>
     </div>
   </article>
 </div>
@@ -4127,8 +4128,33 @@ const SHARE_BASE='https://fs-share.foridahmed3800.workers.dev';
 /* Shared link (#blog-ID): puro site dekhao, blog section e scroll koro ar oi post highlight koro.
    Popup auto-khulle puro screen dhake jay (baki gulo dekha jay na), tai default false.
    Popup-e khulte chaile true koro. */
-const AUTO_OPEN_SHARED_POST=false;
+const AUTO_OPEN_SHARED_POST=true;
 let sharedPostId=(function(){const m=location.hash.match(/^#blog-(\d+)$/);return m?Number(m[1]):null;})();
+function openOtherBlog(id){
+  openBlog(id);
+  const m=document.getElementById('blogModal'); if(m)m.scrollTop=0;
+  const d=m&&m.querySelector('.blog-dialog'); if(d)d.scrollTop=0;
+}
+function viewAllBlogs(){
+  closeBlog();
+  const t=document.getElementById('blogs');
+  if(t)setTimeout(function(){t.scrollIntoView({behavior:'smooth',block:'start'});},50);
+}
+function renderMorePosts(id){
+  const box=document.getElementById('blogMore'); if(!box)return;
+  const i=blogs.findIndex(b=>b.id===id);
+  const newer=i>0?blogs[i-1]:null, older=(i>=0&&i<blogs.length-1)?blogs[i+1]:null;
+  const others=blogs.filter(b=>b.id!==id).slice(0,6);
+  if(!others.length){box.innerHTML='';return;}
+  box.innerHTML=
+    '<div class="blog-nav">'+
+      (newer?'<button type="button" onclick="openOtherBlog('+newer.id+')">← নতুন পোস্ট</button>':'<span></span>')+
+      (older?'<button type="button" onclick="openOtherBlog('+older.id+')">পুরনো পোস্ট →</button>':'<span></span>')+
+    '</div>'+
+    '<h3>আরও পোস্ট পড়ুন</h3>'+
+    '<ul class="blog-more-list">'+others.map(b=>'<li><button type="button" onclick="openOtherBlog('+b.id+')"><span>'+esc(b.date)+'</span>'+esc(b.title)+'</button></li>').join('')+'</ul>'+
+    '<button type="button" class="blog-all-btn" onclick="viewAllBlogs()">সব পোস্ট দেখুন</button>';
+}
 function showSharedPost(id){
   sharedPostId=id; renderBlogs();
   const go=function(){
@@ -4449,7 +4475,7 @@ function openBlog(id){
     <button class="blog-action save ${st.saved?'active':''}" onclick="toggleSave()">${icon.save} Save <span>${st.saves}</span></button>
     <button class="blog-action" onclick="shareBlog()">${icon.share} Share <span>${getLocal(activeBlogId).shares}</span></button>
     <button class="blog-action" onclick="copyBlogLink()">${icon.copy} Copy link <span>${getLocal(activeBlogId).copies}</span></button>`;
-  renderComments();
+  renderComments(); renderMorePosts(id);
   modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden';
 }
 function closeBlog(){document.getElementById('blogDialogMedia').innerHTML='';document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;}
@@ -6436,6 +6462,15 @@ html{scroll-padding-top:calc(var(--fs-header-h,72px) + 8px);}
 </script>
 
 <style id="fs-shared-css">
+.blog-more{margin-top:28px;padding-top:22px;border-top:1px solid var(--line)}
+.blog-more h3{margin:18px 0 10px;font-size:17px}
+.blog-nav{display:flex;justify-content:space-between;gap:10px}
+.blog-nav button,.blog-all-btn{cursor:pointer;border:1px solid var(--line);background:rgba(0,245,107,.08);color:inherit;border-radius:999px;padding:9px 16px;font:600 13px Inter,sans-serif}
+.blog-nav button:hover,.blog-all-btn:hover{background:rgba(0,245,107,.18)}
+.blog-more-list{list-style:none;display:grid;gap:8px;margin-bottom:16px}
+.blog-more-list button{width:100%;text-align:left;cursor:pointer;border:1px solid var(--line);background:transparent;color:inherit;border-radius:12px;padding:11px 14px;font:600 14px Inter,sans-serif}
+.blog-more-list button:hover{border-color:#00f56b}
+.blog-more-list button span{display:block;font:400 11px "Space Mono",monospace;opacity:.6;margin-bottom:3px}
 .blog-card.shared-highlight{outline:2px solid #00f56b !important;outline-offset:4px;box-shadow:0 0 0 6px rgba(0,245,107,.12),0 20px 45px rgba(0,245,107,.15) !important;scroll-margin-top:110px}
 </style>
 <style id="fs-dl-css">
