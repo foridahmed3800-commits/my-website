@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script id="fs-shared-fast-open">
+/* Shared post link (#blog-ID): hide the homepage immediately so the visitor goes
+   straight to the post instead of seeing the whole site load first. */
+(function(){try{if(/^#blog-\d+$/.test(location.hash))document.documentElement.classList.add('fs-shared-open');}catch(e){}})();
+</script>
+<style id="fs-shared-fast-open-css">
+html.fs-shared-open body>*:not(#blogModal):not(script):not(style){visibility:hidden!important}
+html.fs-shared-open body{background:#fffdf9!important}
+</style>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <script id="fs-phone-desktop-fix">
@@ -4467,7 +4477,7 @@ function openBlog(id){
   renderComments(); renderMorePosts(id);
   modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden';
 }
-function closeBlog(){document.getElementById('blogDialogMedia').innerHTML='';document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;}
+function closeBlog(){document.getElementById('blogDialogMedia').innerHTML='';document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;document.documentElement.classList.remove('fs-shared-open');}
 async function shareBlog(){
   const post=blogs.find(x=>x.id===activeBlogId); if(!post)return;
   const loc=getLocal(activeBlogId); loc.shares++; saveLocal();
@@ -4521,7 +4531,22 @@ function toggleSiteTheme(){
 document.getElementById('themeToggle')?.addEventListener('click',toggleSiteTheme);
 document.getElementById('themeToggleMobile')?.addEventListener('click',toggleSiteTheme);
 
-loadBlogData();
+/* FAST OPEN: if the URL is a shared post link, open that post immediately from the
+   built-in/cached posts (no waiting for Supabase). Live data refreshes it afterwards. */
+(function fastOpenSharedPost(){
+  const root=document.documentElement;
+  const done=function(){root.classList.remove('fs-shared-open');};
+  const m=location.hash.match(/^#blog-(\d+)$/);
+  if(!m){done();return;}
+  const id=Number(m[1]);
+  try{mergePosts(JSON.parse(localStorage.getItem(BLOGS_CACHE_KEY)||'[]'));}catch(_){}
+  if(blogs.some(b=>b.id===id)){ try{openBlog(id);}catch(e){console.error(e);} }
+  /* Post only exists online (not cached yet): keep the page hidden until Supabase answers. */
+  setTimeout(done,6000); /* safety: never leave the page hidden */
+  window.__fsSharedDone=done;
+})();
+
+loadBlogData().finally(function(){ if(window.__fsSharedDone)window.__fsSharedDone(); });
 
 /* ================= RESPONSIVE MOBILE MENU ================= */
 const menuToggle=document.getElementById('menuToggle');
