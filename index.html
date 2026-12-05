@@ -4404,8 +4404,15 @@ function ytId(url){
   const m=String(url).match(/(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/);
   return m?m[1]:null;
 }
+/* Facebook/Messenger/Instagram etc. in-app browser (WebView) e sound-shoho autoplay block hoy,
+   tai user ke abar play e click korte hoto (2 click). Ei obosthay (ba jokhon user click chara
+   video khole, jemon shared link) muted autoplay kora hoy, jate 1 click-ei video chalu hoy.
+   Normal browser e click korle ager moto sound-shoho chole. */
+const IN_APP_BROWSER=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter|WhatsApp|Telegram|; wv\)/i.test(navigator.userAgent||'');
 function ytEmbedSrc(id){
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&modestbranding=1`;
+  const noGesture=!!(navigator.userActivation && !navigator.userActivation.isActive);
+  const mute=(IN_APP_BROWSER||noGesture)?'&mute=1':'';
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1${mute}&rel=0&playsinline=1&modestbranding=1`;
 }
 
 function mediaHTML(post,modal=false){
@@ -4456,14 +4463,9 @@ document.addEventListener('click',e=>{
   document.addEventListener('touchstart',warm,{passive:true});
 })();
 
-function renderBlogs(){
-  const grid=document.getElementById('blogGrid');
-  if(!blogs.length){grid.innerHTML='<div class="blog-empty">No blog posts yet.</div>';return;}
-  grid.innerHTML=blogs.map(post=>{
-    const st=getState(post.id);
-    return `<article class="blog-card${post.id===sharedPostId?' shared-highlight':''}" id="blog-card-${post.id}">
-      ${mediaHTML(post)}
-      <div class="blog-body">
+function blogBodyInner(post){
+  const st=getState(post.id);
+  return `
         <span class="blog-date">${esc(post.date)}</span>
         <h3>${esc(post.title)}</h3>
         <p class="blog-excerpt">${esc(post.body)}</p>
@@ -4477,7 +4479,29 @@ function renderBlogs(){
           </div>
           <button class="blog-open" onclick="openBlog(${post.id})">Read post →</button>
         </div>
-      </div>
+      `;
+}
+const blogMediaKey=post=>post.id+'|'+(post.video||'')+'|'+(post.image||'');
+function renderBlogs(){
+  const grid=document.getElementById('blogGrid');
+  if(!blogs.length){grid.innerHTML='<div class="blog-empty">No blog posts yet.</div>';return;}
+  /* Like/dislike/comment/save e puro grid abar toiri korle card-er video/iframe reset hoye pause hoye jay.
+     Tai card-gulo age theke thakle shudhu text/count (blog-body) update kori, media node-e hat dei na. */
+  const cards=[...grid.querySelectorAll(':scope > .blog-card')];
+  const same=cards.length===blogs.length && cards.every((c,i)=>c.id==='blog-card-'+blogs[i].id && c.dataset.mk===blogMediaKey(blogs[i]));
+  if(same){
+    blogs.forEach((post,i)=>{
+      const card=cards[i];
+      card.classList.toggle('shared-highlight',post.id===sharedPostId);
+      const body=card.querySelector('.blog-body');
+      if(body)body.innerHTML=blogBodyInner(post);
+    });
+    return;
+  }
+  grid.innerHTML=blogs.map(post=>{
+    return `<article class="blog-card${post.id===sharedPostId?' shared-highlight':''}" id="blog-card-${post.id}" data-mk="${esc(blogMediaKey(post))}">
+      ${mediaHTML(post)}
+      <div class="blog-body">${blogBodyInner(post)}</div>
     </article>`;
   }).join('');
 }
@@ -4486,7 +4510,10 @@ function openBlog(id){
   const post=blogs.find(x=>x.id===id); if(!post)return;
   activeBlogId=id; const st=getState(id);
   const modal=document.getElementById('blogModal');
-  document.getElementById('blogDialogMedia').innerHTML=mediaHTML(post,true);
+  const mediaEl=document.getElementById('blogDialogMedia');
+  const mk=blogMediaKey(post);
+  /* Media sudhu tokhon bodlai jokhon onno post khola hoy; like/comment e video chalu thakbe */
+  if(mediaEl.dataset.mk!==mk || !mediaEl.firstChild || !modal.classList.contains('open')){mediaEl.innerHTML=mediaHTML(post,true);mediaEl.dataset.mk=mk;}
   document.getElementById('blogModalDate').textContent=post.date;
   document.getElementById('blogModalTitle').textContent=post.title;
   document.getElementById('blogModalBody').textContent=post.body;
@@ -4500,7 +4527,7 @@ function openBlog(id){
   renderComments();
   modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden';
 }
-function closeBlog(){document.getElementById('blogDialogMedia').innerHTML='';document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;if(window.fsRevealSite)window.fsRevealSite();}
+function closeBlog(){document.getElementById('blogDialogMedia').innerHTML='';delete document.getElementById('blogDialogMedia').dataset.mk;document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;if(window.fsRevealSite)window.fsRevealSite();}
 async function shareBlog(){
   const post=blogs.find(x=>x.id===activeBlogId); if(!post)return;
   const loc=getLocal(activeBlogId); loc.shares++; saveLocal();
