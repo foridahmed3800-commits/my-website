@@ -4331,8 +4331,7 @@ async function toggleReactionFor(postId,type){
     return;
   }
 
-  renderBlogs();
-  if(activeBlogId===postId) openBlog(postId);
+  refreshPostUI(postId);
 }
 function cardReact(id,type){toggleReactionFor(id,type);}
 function toggleReaction(type){toggleReactionFor(activeBlogId,type);}
@@ -4353,8 +4352,7 @@ async function toggleSaveFor(postId){
     console.error('Save failed:',e);
     alert('Could not save this post right now. Please try again.');
   }
-  renderBlogs();
-  if(activeBlogId===postId) openBlog(postId);
+  refreshPostUI(postId);
 }
 function cardSave(id){toggleSaveFor(id);}
 function toggleSave(){toggleSaveFor(activeBlogId);}
@@ -4364,7 +4362,7 @@ async function cardShare(id){
   const loc=getLocal(id); loc.shares++; saveLocal();
   try{await navigator.share({title:post.title,text:post.body,url:postUrl(post)});}
   catch(e){try{await navigator.clipboard.writeText(postUrl(post));}catch(_){}}
-  renderBlogs();
+  refreshPostUI(id);
 }
 
 async function submitComment(postId,name,text){
@@ -4377,7 +4375,7 @@ async function submitComment(postId,name,text){
     alert('Could not post your comment right now. Please try again.');
     return;
   }
-  renderComments(); openBlog(postId); renderBlogs();
+  refreshPostUI(postId);
 }
 
 // Some `video` values are direct file URLs (.mp4 etc.) that the native
@@ -4456,6 +4454,15 @@ document.addEventListener('click',e=>{
   document.addEventListener('touchstart',warm,{passive:true});
 })();
 
+function cardActionsHTML(post){
+  const st=getState(post.id);
+  return `            <button type="button" class="blog-card-action like-card ${st.liked?'active':''}" onclick="cardReact(${post.id},'like')" title="Like this post">♥ <span>${st.likes}</span></button>
+            <button type="button" class="blog-card-action dislike-card ${st.disliked?'active':''}" onclick="cardReact(${post.id},'dislike')" title="Dislike this post">▼ <span>${st.dislikes}</span></button>
+            <button type="button" class="blog-card-action comment-card" onclick="cardComment(${post.id})" title="Comment on this post">💬 <span>${st.comments.length}</span></button>
+            <button type="button" class="blog-card-action save-card ${st.saved?'active':''}" onclick="cardSave(${post.id})" title="Save this post">🔖 <span>${st.saves}</span></button>
+            <button type="button" class="blog-card-action share-card" onclick="cardShare(${post.id})" title="Share this post">↗ <span>${getLocal(post.id).shares}</span></button>`;
+}
+
 function renderBlogs(){
   const grid=document.getElementById('blogGrid');
   if(!blogs.length){grid.innerHTML='<div class="blog-empty">No blog posts yet.</div>';return;}
@@ -4468,13 +4475,7 @@ function renderBlogs(){
         <h3>${esc(post.title)}</h3>
         <p class="blog-excerpt">${esc(post.body)}</p>
         <div class="blog-meta blog-meta-actions">
-          <div class="blog-card-actions" aria-label="Post interactions">
-            <button type="button" class="blog-card-action like-card ${st.liked?'active':''}" onclick="cardReact(${post.id},'like')" title="Like this post">♥ <span>${st.likes}</span></button>
-            <button type="button" class="blog-card-action dislike-card ${st.disliked?'active':''}" onclick="cardReact(${post.id},'dislike')" title="Dislike this post">▼ <span>${st.dislikes}</span></button>
-            <button type="button" class="blog-card-action comment-card" onclick="cardComment(${post.id})" title="Comment on this post">💬 <span>${st.comments.length}</span></button>
-            <button type="button" class="blog-card-action save-card ${st.saved?'active':''}" onclick="cardSave(${post.id})" title="Save this post">🔖 <span>${st.saves}</span></button>
-            <button type="button" class="blog-card-action share-card" onclick="cardShare(${post.id})" title="Share this post">↗ <span>${getLocal(post.id).shares}</span></button>
-          </div>
+          <div class="blog-card-actions" aria-label="Post interactions">${cardActionsHTML(post)}</div>
           <button class="blog-open" onclick="openBlog(${post.id})">Read post →</button>
         </div>
       </div>
@@ -4482,36 +4483,61 @@ function renderBlogs(){
   }).join('');
 }
 
-function openBlog(id){
-  const post=blogs.find(x=>x.id===id); if(!post)return;
-  activeBlogId=id; const st=getState(id);
-  const modal=document.getElementById('blogModal');
-  document.getElementById('blogDialogMedia').innerHTML=mediaHTML(post,true);
-  document.getElementById('blogModalDate').textContent=post.date;
-  document.getElementById('blogModalTitle').textContent=post.title;
-  document.getElementById('blogModalBody').textContent=post.body;
-  document.getElementById('blogActions').innerHTML=`
+function blogActionsHTML(id){
+  const st=getState(id);
+  return `
     <button class="blog-action like ${st.liked?'active':''}" onclick="toggleReaction('like')">${icon.like} Like <span>${st.likes}</span></button>
     <button class="blog-action dislike ${st.disliked?'active':''}" onclick="toggleReaction('dislike')">${icon.dislike} Dislike <span>${st.dislikes}</span></button>
     <button class="blog-action" onclick="focusComment()">${icon.comment} Comment <span>${st.comments.length}</span></button>
     <button class="blog-action save ${st.saved?'active':''}" onclick="toggleSave()">${icon.save} Save <span>${st.saves}</span></button>
     <button class="blog-action" onclick="shareBlog()">${icon.share} Share <span>${getLocal(activeBlogId).shares}</span></button>
     <button class="blog-action" onclick="copyBlogLink()">${icon.copy} Copy link <span>${getLocal(activeBlogId).copies}</span></button>`;
+}
+
+/* Update only the buttons / counters / comments. The video or image is never touched,
+   so a playing video does not restart or pause when someone likes, comments, saves or shares. */
+function refreshPostUI(postId){
+  const card=document.getElementById('blog-card-'+postId);
+  const post=blogs.find(x=>x.id===postId);
+  if(card && post){
+    const box=card.querySelector('.blog-card-actions');
+    if(box) box.innerHTML=cardActionsHTML(post);
+  }
+  if(activeBlogId===postId){
+    const act=document.getElementById('blogActions');
+    if(act) act.innerHTML=blogActionsHTML(postId);
+    renderComments();
+  }
+}
+
+function openBlog(id){
+  const post=blogs.find(x=>x.id===id); if(!post)return;
+  activeBlogId=id; const st=getState(id);
+  const modal=document.getElementById('blogModal');
+  const mediaBox=document.getElementById('blogDialogMedia');
+  if(mediaBox.dataset.postId!==String(id) || !mediaBox.firstChild){
+    mediaBox.innerHTML=mediaHTML(post,true);
+    mediaBox.dataset.postId=String(id);
+  }
+  document.getElementById('blogModalDate').textContent=post.date;
+  document.getElementById('blogModalTitle').textContent=post.title;
+  document.getElementById('blogModalBody').textContent=post.body;
+  document.getElementById('blogActions').innerHTML=blogActionsHTML(id);
   renderComments();
   modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden';
 }
-function closeBlog(){document.getElementById('blogDialogMedia').innerHTML='';document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;if(window.fsRevealSite)window.fsRevealSite();}
+function closeBlog(){const mb=document.getElementById('blogDialogMedia');mb.innerHTML='';delete mb.dataset.postId;document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;if(window.fsRevealSite)window.fsRevealSite();}
 async function shareBlog(){
   const post=blogs.find(x=>x.id===activeBlogId); if(!post)return;
   const loc=getLocal(activeBlogId); loc.shares++; saveLocal();
   try{await navigator.share({title:post.title,text:post.body,url:postUrl(post)});}
   catch(e){try{await navigator.clipboard.writeText(postUrl(post));alert('Share link copied to clipboard.');}catch(_){}}
-  openBlog(activeBlogId);renderBlogs();
+  refreshPostUI(activeBlogId);
 }
 async function copyBlogLink(){
   const post=blogs.find(x=>x.id===activeBlogId); if(!post)return;
   const url=postUrl(post);
-  try{await navigator.clipboard.writeText(url);const loc=getLocal(activeBlogId);loc.copies++;saveLocal();openBlog(activeBlogId);renderBlogs();}
+  try{await navigator.clipboard.writeText(url);const loc=getLocal(activeBlogId);loc.copies++;saveLocal();refreshPostUI(activeBlogId);}
   catch(e){alert('Could not copy the link.');}
 }
 function focusComment(){document.getElementById('commentText').focus();}
