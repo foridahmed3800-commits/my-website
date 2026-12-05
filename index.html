@@ -4128,7 +4128,28 @@ const SHARE_BASE='https://fs-share.foridahmed3800.workers.dev';
    Popup auto-khulle puro screen dhake jay (baki gulo dekha jay na), tai default false.
    Popup-e khulte chaile true koro. */
 const AUTO_OPEN_SHARED_POST=true;
-let sharedPostId=(function(){const m=location.hash.match(/^#blog-(\d+)$/);return m?Number(m[1]):null;})();
+/* Shared id sob format theke pore: #blog-45, #post-45, ?post=45, ?blog=45, ?p=45, ?id=45, /p/45 */
+function getSharedIdFromUrl(){
+  try{
+    let m=location.hash.match(/^#\/?(?:blog|post|p)[-\/=]?(\d+)\/?$/i);
+    if(m)return Number(m[1]);
+    const q=new URLSearchParams(location.search);
+    for(const k of ['blog','post','p','id','b']){const v=q.get(k); if(v&&/^\d+$/.test(v))return Number(v);}
+    m=location.pathname.match(/\/p\/(\d+)\/?$/);
+    if(m)return Number(m[1]);
+  }catch(_){}
+  return null;
+}
+let sharedPostId=getSharedIdFromUrl();
+let sharedPostHandled=false;
+function tryOpenSharedPost(){
+  const id=getSharedIdFromUrl(); if(id===null)return;
+  if(!blogs.some(b=>b.id===id))return;       /* post ekhono load hoy nai, pore abar try hobe */
+  if(sharedPostHandled && activeBlogId===id)return;
+  sharedPostHandled=true;
+  showSharedPost(id);
+}
+window.addEventListener('hashchange',function(){sharedPostHandled=false;tryOpenSharedPost();});
 function showSharedPost(id){
   sharedPostId=id; renderBlogs();
   const go=function(){
@@ -4159,6 +4180,7 @@ async function probePostPages(){
 async function syncRemotePosts(){
   try{mergePosts(JSON.parse(localStorage.getItem(BLOGS_CACHE_KEY)||'[]'));}catch(_){}
   renderBlogs();
+  tryOpenSharedPost();
   try{
     const {data,error}=await sb.from('blog_posts').select('id,date,title,video,image,link,body').eq('published',true).order('id',{ascending:false});
     if(error)throw error;
@@ -4170,6 +4192,7 @@ async function syncRemotePosts(){
     try{localStorage.setItem(BLOGS_CACHE_KEY,JSON.stringify(remote));}catch(_){}
   }catch(e){console.error('Could not load live blog posts:',e);}
   renderBlogs();
+  tryOpenSharedPost();
   probePostPages();
 }
 
@@ -4202,7 +4225,7 @@ async function loadBlogData(){
   }
   renderBlogs();
   if(activeBlogId!==null) openBlog(activeBlogId);
-  else{const m=location.hash.match(/^#blog-(\d+)$/); if(m)showSharedPost(Number(m[1]));}
+  else tryOpenSharedPost();
 }
 
 async function toggleReactionFor(postId,type){
