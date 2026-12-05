@@ -4127,7 +4127,7 @@ const SHARE_BASE='https://fs-share.foridahmed3800.workers.dev';
 /* Shared link (#blog-ID): puro site dekhao, blog section e scroll koro ar oi post highlight koro.
    Popup auto-khulle puro screen dhake jay (baki gulo dekha jay na), tai default false.
    Popup-e khulte chaile true koro. */
-const AUTO_OPEN_SHARED_POST=false;
+const AUTO_OPEN_SHARED_POST=true;
 let sharedPostId=(function(){const m=location.hash.match(/^#blog-(\d+)$/);return m?Number(m[1]):null;})();
 function showSharedPost(id){
   sharedPostId=id; renderBlogs();
@@ -6436,7 +6436,7 @@ html{scroll-padding-top:calc(var(--fs-header-h,72px) + 8px);}
 </script>
 
 <style id="fs-shared-css">
-/* Popup background light (cream/white) -- tai comment area te dark text lagbe */
+/* Popup background light (cream/white) -- tai dark text */
 .comment-box h3,.blog-dialog .comment-box h3{color:var(--navy)!important}
 .comment-item b{color:var(--navy)!important}
 .comment-item p{color:var(--text-dim)!important}
