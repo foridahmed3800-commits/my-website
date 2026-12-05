@@ -4404,15 +4404,54 @@ function ytId(url){
   const m=String(url).match(/(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/);
   return m?m[1]:null;
 }
-/* Facebook/Messenger/Instagram etc. in-app browser (WebView) e sound-shoho autoplay block hoy,
-   tai user ke abar play e click korte hoto (2 click). Ei obosthay (ba jokhon user click chara
-   video khole, jemon shared link) muted autoplay kora hoy, jate 1 click-ei video chalu hoy.
-   Normal browser e click korle ager moto sound-shoho chole. */
-const IN_APP_BROWSER=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter|WhatsApp|Telegram|; wv\)/i.test(navigator.userAgent||'');
+/* YouTube: chesta kora hoy shuru theke SOUND-shoho chalate. Jodi browser/app (Facebook, Messenger etc. in-app)
+   sound-autoplay block kore, tokhon muted kore chalano hoy (jate 1 click-ei video chole) ar user-er
+   porer je-kono touch/click-e sound auto-on kora hoy (unmute icon khujte hobe na). */
+const YT_ORIGIN=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
 function ytEmbedSrc(id){
   const noGesture=!!(navigator.userActivation && !navigator.userActivation.isActive);
-  const mute=(IN_APP_BROWSER||noGesture)?'&mute=1':'';
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1${mute}&rel=0&playsinline=1&modestbranding=1`;
+  const mute=noGesture?'&mute=1':'';
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1${mute}&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${YT_ORIGIN}`;
+}
+let ytApiPromise=null;
+function loadYtApi(){
+  if(window.YT&&window.YT.Player)return Promise.resolve();
+  if(ytApiPromise)return ytApiPromise;
+  ytApiPromise=new Promise(function(res){
+    const prev=window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady=function(){try{prev&&prev();}catch(_){} res();};
+    const t=document.createElement('script'); t.src='https://www.youtube.com/iframe_api'; document.head.appendChild(t);
+  });
+  return ytApiPromise;
+}
+function ytAutoSound(iframe){
+  if(!iframe||iframe.dataset.ytApiBound)return; iframe.dataset.ytApiBound='1';
+  loadYtApi().then(function(){
+    let player,armed=false,autoUnmuteTried=false;
+    const evs=['pointerdown','touchstart','click','keydown'];
+    const unmute=function(){try{player.unMute();player.setVolume(100);}catch(_){}};
+    const handler=function(){unmute();evs.forEach(ev=>document.removeEventListener(ev,handler,true));};
+    const armUnmute=function(){ if(armed)return; armed=true; evs.forEach(ev=>document.addEventListener(ev,handler,true)); };
+    const fallbackMuted=function(){try{player.mute();player.playVideo();}catch(_){} armUnmute();};
+    try{
+      player=new YT.Player(iframe,{events:{
+        onReady:function(){
+          try{player.playVideo();}catch(_){}
+          if(/[?&]mute=1/.test(iframe.src))armUnmute();
+          setTimeout(function(){try{if(player.getPlayerState()!==1)fallbackMuted();}catch(_){}},1500);
+        },
+        onStateChange:function(e){
+          if(e.data!==1||autoUnmuteTried)return;
+          try{
+            if(player.isMuted()){
+              autoUnmuteTried=true; unmute();
+              setTimeout(function(){try{ if(player.getPlayerState()!==1)fallbackMuted(); else if(player.isMuted())armUnmute(); }catch(_){}},500);
+            }
+          }catch(_){}
+        }
+      }});
+    }catch(_){}
+  });
 }
 
 function mediaHTML(post,modal=false){
@@ -4425,7 +4464,7 @@ function mediaHTML(post,modal=false){
       // thumbnail + play button; the real player loads only on click.
       // In the modal (single video) the player loads straight away.
       player=modal
-        ? `<iframe src="${esc(ytEmbedSrc(id))}" title="${esc(post.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
+        ? `<iframe data-ytapi="1" src="${esc(ytEmbedSrc(id))}" title="${esc(post.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
         : `<button type="button" class="yt-facade" data-yt="${esc(id)}" aria-label="Play video: ${esc(post.title)}" style="background-image:url('https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg')"><span class="yt-play"></span></button>`;
     } else {
       const embedUrl=toEmbedUrl(post.video);
@@ -4448,6 +4487,7 @@ document.addEventListener('click',e=>{
   f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
   f.allowFullscreen=true;
   b.replaceWith(f);
+  ytAutoSound(f);
 });
 // Warm up the connection to YouTube when the user hovers/touches a thumbnail
 (function(){
@@ -4463,6 +4503,31 @@ document.addEventListener('click',e=>{
   document.addEventListener('touchstart',warm,{passive:true});
 })();
 
+/* In-app browser (Facebook/Messenger/Instagram...) e sound-shoho autoplay kono code diye force kora jay na.
+   Kintu user jodi YouTube-er nijer play button-e SOJA tap kore, sound-shoho 1 tap-ei chole.
+   Tai ei browser-gulote card-er thumbnail (facade) ta screener kache ashle asol YouTube player-e bodle dei
+   (autoplay chhara), jate 1 tap-e sound-shoho video chole. Normal browser e age-er moto thumbnail thake. */
+const IN_APP_BROWSER=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter|WhatsApp|Telegram|; wv\)/i.test(navigator.userAgent||'');
+let ytFacadeObserver=null;
+function upgradeFacadesInApp(){
+  if(!IN_APP_BROWSER||!('IntersectionObserver' in window))return;
+  if(!ytFacadeObserver){
+    ytFacadeObserver=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(!en.isIntersecting)return;
+        const b=en.target; ytFacadeObserver.unobserve(b);
+        if(!b.isConnected)return;
+        const f=document.createElement('iframe');
+        f.src='https://www.youtube-nocookie.com/embed/'+b.dataset.yt+'?rel=0&playsinline=1&modestbranding=1';
+        f.title=b.getAttribute('aria-label')||'YouTube video';
+        f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+        f.allowFullscreen=true; f.loading='lazy';
+        b.replaceWith(f);
+      });
+    },{rootMargin:'250px 0px'});
+  }
+  document.querySelectorAll('#blogGrid .yt-facade').forEach(function(b){ytFacadeObserver.observe(b);});
+}
 function blogBodyInner(post){
   const st=getState(post.id);
   return `
@@ -4496,6 +4561,7 @@ function renderBlogs(){
       const body=card.querySelector('.blog-body');
       if(body)body.innerHTML=blogBodyInner(post);
     });
+    upgradeFacadesInApp();
     return;
   }
   grid.innerHTML=blogs.map(post=>{
@@ -4504,6 +4570,7 @@ function renderBlogs(){
       <div class="blog-body">${blogBodyInner(post)}</div>
     </article>`;
   }).join('');
+  upgradeFacadesInApp();
 }
 
 function openBlog(id){
@@ -4513,7 +4580,7 @@ function openBlog(id){
   const mediaEl=document.getElementById('blogDialogMedia');
   const mk=blogMediaKey(post);
   /* Media sudhu tokhon bodlai jokhon onno post khola hoy; like/comment e video chalu thakbe */
-  if(mediaEl.dataset.mk!==mk || !mediaEl.firstChild || !modal.classList.contains('open')){mediaEl.innerHTML=mediaHTML(post,true);mediaEl.dataset.mk=mk;}
+  if(mediaEl.dataset.mk!==mk || !mediaEl.firstChild || !modal.classList.contains('open')){mediaEl.innerHTML=mediaHTML(post,true);mediaEl.dataset.mk=mk;ytAutoSound(mediaEl.querySelector('iframe[data-ytapi]'));}
   document.getElementById('blogModalDate').textContent=post.date;
   document.getElementById('blogModalTitle').textContent=post.title;
   document.getElementById('blogModalBody').textContent=post.body;
