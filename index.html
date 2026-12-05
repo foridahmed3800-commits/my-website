@@ -2388,6 +2388,53 @@ img, video, iframe, canvas, svg {
 }
 </style>
 
+<style id="ytCommentStyle">
+.yt-ctitle{font-family:Inter,Arial,sans-serif!important;font-size:18px!important;font-weight:700;margin-bottom:18px!important;color:var(--navy,#10233d)}
+.yt-cform{display:flex;gap:14px;align-items:flex-start;margin-bottom:26px}
+.yt-avatar{flex:0 0 40px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 16px Inter,Arial,sans-serif;text-transform:uppercase;user-select:none}
+.yt-cfield{flex:1;min-width:0}
+.yt-cfield input,.yt-cfield textarea{width:100%;box-sizing:border-box;background:transparent!important;border:0!important;border-bottom:1px solid rgba(128,128,128,.45)!important;border-radius:0!important;outline:0;padding:6px 0;font:14px/1.5 Inter,Arial,sans-serif;color:inherit;resize:none;overflow:hidden;box-shadow:none!important}
+.yt-cfield input{margin-bottom:6px;font-size:13px;display:none}
+.yt-cform.open .yt-cfield input{display:block}
+.yt-cfield input:focus,.yt-cfield textarea:focus{border-bottom:2px solid currentColor!important}
+.yt-cactions{display:none;justify-content:flex-end;gap:8px;margin-top:10px}
+.yt-cform.open .yt-cactions{display:flex}
+.yt-cancel,.yt-submit{border:0;border-radius:999px;padding:9px 16px;font:600 13px Inter,Arial,sans-serif;cursor:pointer}
+.yt-cancel{background:transparent;color:inherit}
+.yt-cancel:hover{background:rgba(128,128,128,.18)}
+.yt-submit{background:#065fd4;color:#fff}
+.yt-submit:disabled{background:rgba(128,128,128,.25);color:rgba(128,128,128,.9);cursor:not-allowed}
+.yt-clist{display:flex;flex-direction:column;gap:20px}
+.yt-citem{display:flex;gap:14px}
+.yt-cbody{min-width:0;flex:1}
+.yt-chead{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.yt-cname{font:600 13px Inter,Arial,sans-serif;color:var(--navy,#10233d)}
+.yt-ctime{font:12px Inter,Arial,sans-serif;color:var(--text-dim,#6b7a90)}
+.yt-ctext{margin-top:3px;font:14px/1.5 Inter,Arial,sans-serif;color:var(--text,#1f2a3a);white-space:pre-wrap;word-break:break-word}
+.yt-cempty{font-size:13px;color:var(--text-dim)}
+</style>
+<style id="ytCommentFix">
+/* popup is always light, so use fixed dark text (page text colour is light and made typing invisible) */
+.blog-dialog .yt-comments,.blog-dialog .yt-comments *{color:#10233d}
+.blog-dialog .yt-cform{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;gap:14px!important}
+.blog-dialog .yt-avatar{flex:0 0 40px!important;width:40px!important;height:40px!important;color:#fff!important}
+.blog-dialog .yt-cfield{flex:1 1 auto!important;min-width:0!important}
+.blog-dialog .yt-cfield input,.blog-dialog .yt-cfield textarea{color:#10233d!important;-webkit-text-fill-color:#10233d!important;caret-color:#10233d;min-height:0!important;height:auto;padding:6px 0!important;background:transparent!important;border:0!important;border-bottom:1px solid #b8c0cc!important;border-radius:0!important}
+.blog-dialog .yt-cfield textarea{min-height:28px!important}
+.blog-dialog .yt-cfield input::placeholder,.blog-dialog .yt-cfield textarea::placeholder{color:#6b7a90!important;-webkit-text-fill-color:#6b7a90!important;opacity:1}
+.blog-dialog .yt-cfield input:focus,.blog-dialog .yt-cfield textarea:focus{border-bottom:2px solid #10233d!important}
+.blog-dialog .yt-cancel{color:#10233d!important;background:transparent!important}
+.blog-dialog .yt-submit{background:#065fd4!important;color:#fff!important}
+.blog-dialog .yt-submit:disabled{background:#e3e6ea!important;color:#8a94a6!important}
+.blog-dialog .yt-cname{color:#10233d!important}
+.blog-dialog .yt-ctime,.blog-dialog .yt-cempty{color:#5b6b80!important}
+.blog-dialog .yt-ctext{color:#1f2a3a!important}
+</style>
+<style id="ytMoreStyle">
+.blog-dialog .yt-more{align-self:flex-start;margin-left:54px;border:0;background:transparent;color:#065fd4!important;font:600 14px Inter,Arial,sans-serif;padding:8px 14px;border-radius:999px;cursor:pointer}
+.blog-dialog .yt-more:hover{background:rgba(6,95,212,.10)}
+@media(max-width:600px){.blog-dialog .yt-more{margin-left:0}}
+</style>
 </head>
 <body>
 
@@ -3038,14 +3085,20 @@ img, video, iframe, canvas, svg {
       <div id="blogDialogMedia" class="blog-dialog-media blog-dialog-media-lowered"></div>
       <div id="blogModalBody" class="blog-full-body"></div>
       <div id="blogActions" class="blog-actions"></div>
-      <div class="comment-box">
-        <h3>Comments <span id="commentCount" style="font:600 13px Inter;color:var(--text-dim);"></span></h3>
-        <form id="commentForm" class="comment-form">
-          <input id="commentName" maxlength="40" placeholder="Your name" required>
-          <textarea id="commentText" maxlength="500" placeholder="Write a respectful comment…" required></textarea>
-          <button class="btn-primary" type="submit">Post</button>
+      <div class="comment-box yt-comments">
+        <h3 class="yt-ctitle"><span id="commentCount">0</span> Comments</h3>
+        <form id="commentForm" class="yt-cform">
+          <div class="yt-avatar" id="ytMeAvatar">?</div>
+          <div class="yt-cfield">
+            <input id="commentName" maxlength="40" placeholder="Your name" required autocomplete="name">
+            <textarea id="commentText" maxlength="500" rows="1" placeholder="Add a comment…" required></textarea>
+            <div class="yt-cactions" id="ytCActions">
+              <button type="button" class="yt-cancel" id="ytCancel">Cancel</button>
+              <button type="submit" class="yt-submit" id="ytSubmit" disabled>Comment</button>
+            </div>
+          </div>
         </form>
-        <div id="commentList" class="comment-list"></div>
+        <div id="commentList" class="yt-clist"></div>
       </div>
     </div>
   </article>
@@ -4526,7 +4579,7 @@ function openBlog(id){
   renderComments();
   modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden';
 }
-function closeBlog(){const mb=document.getElementById('blogDialogMedia');mb.innerHTML='';delete mb.dataset.postId;document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;if(window.fsRevealSite)window.fsRevealSite();}
+function closeBlog(){const mb=document.getElementById('blogDialogMedia');ytExpandedId=null;mb.innerHTML='';delete mb.dataset.postId;document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;if(window.fsRevealSite)window.fsRevealSite();}
 async function shareBlog(){
   const post=blogs.find(x=>x.id===activeBlogId); if(!post)return;
   const loc=getLocal(activeBlogId); loc.shares++; saveLocal();
@@ -4541,11 +4594,54 @@ async function copyBlogLink(){
   catch(e){alert('Could not copy the link.');}
 }
 function focusComment(){document.getElementById('commentText').focus();}
-function renderComments(){
-  const st=getState(activeBlogId);document.getElementById('commentCount').textContent=`(${st.comments.length})`;
-  const list=document.getElementById('commentList');
-  list.innerHTML=st.comments.length?st.comments.slice().reverse().map(c=>`<div class="comment-item"><b>${esc(c.name)}</b><p>${esc(c.text)}</p></div>`).join(''):'<p style="font-size:13px;color:var(--text-dim);">Be the first to comment.</p>';
+function ytAgo(t){
+  const d=Math.max(0,(Date.now()-t)/1000);
+  if(d<60)return 'just now';
+  const u=[[31536000,'year'],[2592000,'month'],[604800,'week'],[86400,'day'],[3600,'hour'],[60,'minute']];
+  for(const [sec,n] of u){const v=Math.floor(d/sec);if(v>=1)return v+' '+n+(v>1?'s':'')+' ago';}
+  return 'just now';
 }
+function ytColor(name){let h=0;for(const ch of String(name))h=(h*31+ch.charCodeAt(0))>>>0;return `hsl(${h%360},55%,42%)`;}
+function ytAvatar(name){const n=String(name||'?').trim();return `<div class="yt-avatar" style="background:${ytColor(n)}">${esc(Array.from(n)[0]||'?')}</div>`;}
+const YT_VISIBLE=3;            /* how many comments show before "Show more" */
+let ytExpandedId=null;         /* post whose full comment list is open */
+function renderComments(){
+  const st=getState(activeBlogId);
+  document.getElementById('commentCount').textContent=st.comments.length;
+  const list=document.getElementById('commentList');
+  if(!st.comments.length){list.innerHTML='<p class="yt-cempty">Be the first to comment.</p>';return;}
+  const all=st.comments.slice().reverse();
+  const open=ytExpandedId===activeBlogId;
+  const shown=open?all:all.slice(0,YT_VISIBLE);
+  const item=c=>`<div class="yt-citem">${ytAvatar(c.name)}<div class="yt-cbody"><div class="yt-chead"><span class="yt-cname">${esc(c.name)}</span><span class="yt-ctime">${ytAgo(c.at)}</span></div><div class="yt-ctext">${esc(c.text)}</div></div></div>`;
+  let more='';
+  if(all.length>YT_VISIBLE){
+    more=open
+      ?`<button type="button" class="yt-more" data-yt-more="less">Show less ▲</button>`
+      :`<button type="button" class="yt-more" data-yt-more="more">Show ${all.length-YT_VISIBLE} more comment${all.length-YT_VISIBLE>1?'s':''} ▼</button>`;
+  }
+  list.innerHTML=shown.map(item).join('')+more;
+}
+document.getElementById('commentList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-yt-more]'); if(!b)return;
+  ytExpandedId=b.dataset.ytMore==='more'?activeBlogId:null;
+  renderComments();
+});
+(function(){
+  const form=document.getElementById('commentForm'),nm=document.getElementById('commentName'),tx=document.getElementById('commentText'),btn=document.getElementById('ytSubmit'),av=document.getElementById('ytMeAvatar');
+  function sync(){
+    const n=nm.value.trim();
+    av.textContent=Array.from(n)[0]||'?'; av.style.background=n?ytColor(n):'#8a94a6';
+    btn.disabled=!(n&&tx.value.trim());
+    tx.style.height='auto'; tx.style.height=tx.scrollHeight+'px';
+  }
+  function collapse(){form.classList.remove('open');tx.style.height='auto';sync();}
+  tx.addEventListener('focus',()=>form.classList.add('open'));
+  nm.addEventListener('input',sync); tx.addEventListener('input',sync);
+  document.getElementById('ytCancel').addEventListener('click',()=>{form.reset();collapse();});
+  form.addEventListener('reset',()=>setTimeout(collapse,0));
+  sync();
+})();
 
 document.getElementById('commentForm').addEventListener('submit',e=>{
   e.preventDefault();const name=document.getElementById('commentName').value.trim(),text=document.getElementById('commentText').value.trim();if(!name || !text)return;
