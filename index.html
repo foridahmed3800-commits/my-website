@@ -3,19 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<style id="fs-comments-css">
-.comment-text.is-clipped{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.comment-text{word-break:break-word;white-space:pre-line}
-.comment-more{background:none;border:0;padding:6px 0 0;margin:0;color:#07853c;font:700 12px Inter,sans-serif;cursor:pointer;text-align:left}
-.comment-all{display:block;width:100%;padding:12px;border:1px solid rgba(7,133,60,.35);border-radius:12px;text-align:center}
-.fs-gate{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;background:#0e1627}
-html.fs-sharing .fs-gate{visibility:visible!important}
-.fs-gate-card{width:100%;max-width:560px;min-height:340px;border-radius:22px;padding:32px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;color:#fff;background-size:cover;background-position:center;box-shadow:0 30px 80px rgba(0,0,0,.5)}
-.fs-gate-card h2{font:800 clamp(20px,5vw,28px)/1.25 Inter,sans-serif;color:#fff;margin:0}
-.fs-gate-date{font:700 11px 'Space Mono',monospace;letter-spacing:.12em;color:#83ffb3}
-.fs-gate-play{border:0;border-radius:999px;background:#00f56b;color:#00170a;font:800 16px Inter,sans-serif;padding:16px 28px;cursor:pointer;box-shadow:0 10px 30px rgba(0,245,107,.35)}
-.fs-gate-skip{background:none;border:0;color:#cfe3d8;font:600 13px Inter,sans-serif;text-decoration:underline;cursor:pointer;padding:6px}
-</style>
 <style id="fs-sharing-css">
 html.fs-sharing{background:#0e1627!important}
 html.fs-sharing body{visibility:hidden!important}
@@ -4194,25 +4181,7 @@ function showSharedPost(id){
     if(t)t.scrollIntoView({behavior:'smooth',block:'center'});
   };
   setTimeout(function(){if(activeBlogId===null||activeBlogId===id)go();},300); setTimeout(function(){if(activeBlogId===null||activeBlogId===id)go();},1500);
-  if(AUTO_OPEN_SHARED_POST){
-    const post=blogs.find(b=>b.id===id);
-    /* Browser/app user-er tap chara sound-shoho autoplay dey na. Tai YouTube video thakle ekta "Play" screen
-       dekhai: oi 1 tap-i real user gesture, tarpor post khulle video SOUND-shoho auto play hoy. */
-    const needsTap=post&&post.video&&ytId(post.video)&&!(navigator.userActivation&&navigator.userActivation.isActive);
-    if(needsTap)showShareGate(post); else openBlog(id);
-  }
-}
-function showShareGate(post){
-  if(document.getElementById('fsShareGate'))return;
-  const vid=ytId(post.video);
-  const g=document.createElement('div'); g.id='fsShareGate'; g.className='fs-gate';
-  g.innerHTML='<div class="fs-gate-card" style="background-image:linear-gradient(rgba(8,14,26,.72),rgba(8,14,26,.88)),url(\'https://i.ytimg.com/vi/'+esc(vid)+'/hqdefault.jpg\')">'
-    +'<span class="fs-gate-date">'+esc(post.date)+'</span>'
-    +'<h2>'+esc(post.title)+'</h2>'
-    +'<button type="button" class="fs-gate-play" id="fsGatePlay">▶ ভিডিও চালান (sound সহ)</button>'
-    +'</div>';
-  document.body.appendChild(g);
-  document.getElementById('fsGatePlay').addEventListener('click',function(){g.remove();openBlog(post.id);});
+  if(AUTO_OPEN_SHARED_POST)openBlog(id);
 }
 function postUrl(post){
   if(post.link)return new URL(post.link,location.href).href;
@@ -4435,54 +4404,15 @@ function ytId(url){
   const m=String(url).match(/(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/);
   return m?m[1]:null;
 }
-/* YouTube: chesta kora hoy shuru theke SOUND-shoho chalate. Jodi browser/app (Facebook, Messenger etc. in-app)
-   sound-autoplay block kore, tokhon muted kore chalano hoy (jate 1 click-ei video chole) ar user-er
-   porer je-kono touch/click-e sound auto-on kora hoy (unmute icon khujte hobe na). */
-const YT_ORIGIN=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
+/* Facebook/Messenger/Instagram etc. in-app browser (WebView) e sound-shoho autoplay block hoy,
+   tai user ke abar play e click korte hoto (2 click). Ei obosthay (ba jokhon user click chara
+   video khole, jemon shared link) muted autoplay kora hoy, jate 1 click-ei video chalu hoy.
+   Normal browser e click korle ager moto sound-shoho chole. */
+const IN_APP_BROWSER=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter|WhatsApp|Telegram|; wv\)/i.test(navigator.userAgent||'');
 function ytEmbedSrc(id){
   const noGesture=!!(navigator.userActivation && !navigator.userActivation.isActive);
-  const mute=noGesture?'&mute=1':'';
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1${mute}&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${YT_ORIGIN}`;
-}
-let ytApiPromise=null;
-function loadYtApi(){
-  if(window.YT&&window.YT.Player)return Promise.resolve();
-  if(ytApiPromise)return ytApiPromise;
-  ytApiPromise=new Promise(function(res){
-    const prev=window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady=function(){try{prev&&prev();}catch(_){} res();};
-    const t=document.createElement('script'); t.src='https://www.youtube.com/iframe_api'; document.head.appendChild(t);
-  });
-  return ytApiPromise;
-}
-function ytAutoSound(iframe){
-  if(!iframe||iframe.dataset.ytApiBound)return; iframe.dataset.ytApiBound='1';
-  loadYtApi().then(function(){
-    let player,armed=false,autoUnmuteTried=false;
-    const evs=['pointerdown','touchstart','click','keydown'];
-    const unmute=function(){try{player.unMute();player.setVolume(100);}catch(_){}};
-    const handler=function(){unmute();evs.forEach(ev=>document.removeEventListener(ev,handler,true));};
-    const armUnmute=function(){ if(armed)return; armed=true; evs.forEach(ev=>document.addEventListener(ev,handler,true)); };
-    const fallbackMuted=function(){try{player.mute();player.playVideo();}catch(_){} armUnmute();};
-    try{
-      player=new YT.Player(iframe,{events:{
-        onReady:function(){
-          try{player.playVideo();}catch(_){}
-          if(/[?&]mute=1/.test(iframe.src))armUnmute();
-          setTimeout(function(){try{if(player.getPlayerState()!==1)fallbackMuted();}catch(_){}},1500);
-        },
-        onStateChange:function(e){
-          if(e.data!==1||autoUnmuteTried)return;
-          try{
-            if(player.isMuted()){
-              autoUnmuteTried=true; unmute();
-              setTimeout(function(){try{ if(player.getPlayerState()!==1)fallbackMuted(); else if(player.isMuted())armUnmute(); }catch(_){}},500);
-            }
-          }catch(_){}
-        }
-      }});
-    }catch(_){}
-  });
+  const mute=(IN_APP_BROWSER||noGesture)?'&mute=1':'';
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1${mute}&rel=0&playsinline=1&modestbranding=1`;
 }
 
 function mediaHTML(post,modal=false){
@@ -4495,7 +4425,7 @@ function mediaHTML(post,modal=false){
       // thumbnail + play button; the real player loads only on click.
       // In the modal (single video) the player loads straight away.
       player=modal
-        ? `<iframe data-ytapi="1" src="${esc(ytEmbedSrc(id))}" title="${esc(post.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
+        ? `<iframe src="${esc(ytEmbedSrc(id))}" title="${esc(post.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
         : `<button type="button" class="yt-facade" data-yt="${esc(id)}" aria-label="Play video: ${esc(post.title)}" style="background-image:url('https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg')"><span class="yt-play"></span></button>`;
     } else {
       const embedUrl=toEmbedUrl(post.video);
@@ -4518,7 +4448,6 @@ document.addEventListener('click',e=>{
   f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
   f.allowFullscreen=true;
   b.replaceWith(f);
-  ytAutoSound(f);
 });
 // Warm up the connection to YouTube when the user hovers/touches a thumbnail
 (function(){
@@ -4534,31 +4463,6 @@ document.addEventListener('click',e=>{
   document.addEventListener('touchstart',warm,{passive:true});
 })();
 
-/* In-app browser (Facebook/Messenger/Instagram...) e sound-shoho autoplay kono code diye force kora jay na.
-   Kintu user jodi YouTube-er nijer play button-e SOJA tap kore, sound-shoho 1 tap-ei chole.
-   Tai ei browser-gulote card-er thumbnail (facade) ta screener kache ashle asol YouTube player-e bodle dei
-   (autoplay chhara), jate 1 tap-e sound-shoho video chole. Normal browser e age-er moto thumbnail thake. */
-const IN_APP_BROWSER=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter|WhatsApp|Telegram|; wv\)/i.test(navigator.userAgent||'');
-let ytFacadeObserver=null;
-function upgradeFacadesInApp(){
-  if(!IN_APP_BROWSER||!('IntersectionObserver' in window))return;
-  if(!ytFacadeObserver){
-    ytFacadeObserver=new IntersectionObserver(function(entries){
-      entries.forEach(function(en){
-        if(!en.isIntersecting)return;
-        const b=en.target; ytFacadeObserver.unobserve(b);
-        if(!b.isConnected)return;
-        const f=document.createElement('iframe');
-        f.src='https://www.youtube-nocookie.com/embed/'+b.dataset.yt+'?rel=0&playsinline=1&modestbranding=1';
-        f.title=b.getAttribute('aria-label')||'YouTube video';
-        f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
-        f.allowFullscreen=true; f.loading='lazy';
-        b.replaceWith(f);
-      });
-    },{rootMargin:'250px 0px'});
-  }
-  document.querySelectorAll('#blogGrid .yt-facade').forEach(function(b){ytFacadeObserver.observe(b);});
-}
 function blogBodyInner(post){
   const st=getState(post.id);
   return `
@@ -4592,7 +4496,6 @@ function renderBlogs(){
       const body=card.querySelector('.blog-body');
       if(body)body.innerHTML=blogBodyInner(post);
     });
-    upgradeFacadesInApp();
     return;
   }
   grid.innerHTML=blogs.map(post=>{
@@ -4601,7 +4504,6 @@ function renderBlogs(){
       <div class="blog-body">${blogBodyInner(post)}</div>
     </article>`;
   }).join('');
-  upgradeFacadesInApp();
 }
 
 function openBlog(id){
@@ -4611,7 +4513,7 @@ function openBlog(id){
   const mediaEl=document.getElementById('blogDialogMedia');
   const mk=blogMediaKey(post);
   /* Media sudhu tokhon bodlai jokhon onno post khola hoy; like/comment e video chalu thakbe */
-  if(mediaEl.dataset.mk!==mk || !mediaEl.firstChild || !modal.classList.contains('open')){mediaEl.innerHTML=mediaHTML(post,true);mediaEl.dataset.mk=mk;ytAutoSound(mediaEl.querySelector('iframe[data-ytapi]'));refreshCommentsFor(id);}
+  if(mediaEl.dataset.mk!==mk || !mediaEl.firstChild || !modal.classList.contains('open')){mediaEl.innerHTML=mediaHTML(post,true);mediaEl.dataset.mk=mk;}
   document.getElementById('blogModalDate').textContent=post.date;
   document.getElementById('blogModalTitle').textContent=post.title;
   document.getElementById('blogModalBody').textContent=post.body;
@@ -4640,43 +4542,10 @@ async function copyBlogLink(){
   catch(e){alert('Could not copy the link.');}
 }
 function focusComment(){document.getElementById('commentText').focus();}
-const commentsExpanded=new Set();
-const COMMENT_PREVIEW=3, COMMENT_LONG=140;
 function renderComments(){
-  const st=getState(activeBlogId);
-  document.getElementById('commentCount').textContent=`(${st.comments.length})`;
+  const st=getState(activeBlogId);document.getElementById('commentCount').textContent=`(${st.comments.length})`;
   const list=document.getElementById('commentList');
-  if(!st.comments.length){list.innerHTML='<p style="font-size:13px;color:var(--text-dim);">Be the first to comment.</p>';return;}
-  const all=st.comments.slice().reverse();
-  const open=commentsExpanded.has(activeBlogId);
-  const shown=open?all:all.slice(0,COMMENT_PREVIEW);
-  let html=shown.map(c=>{
-    const long=String(c.text).length>COMMENT_LONG;
-    return `<div class="comment-item"><b>${esc(c.name)}</b><p class="comment-text${long?' is-clipped':''}">${esc(c.text)}</p>${long?'<button type="button" class="comment-more" onclick="toggleCommentText(this)">Read more</button>':''}</div>`;
-  }).join('');
-  if(all.length>COMMENT_PREVIEW){
-    html+=`<button type="button" class="comment-more comment-all" onclick="toggleAllComments()">${open?'Show fewer comments':'Show all '+all.length+' comments'}</button>`;
-  }
-  list.innerHTML=html;
-}
-function toggleCommentText(btn){
-  const p=btn.previousElementSibling; if(!p)return;
-  const clipped=p.classList.toggle('is-clipped');
-  btn.textContent=clipped?'Read more':'Show less';
-}
-function toggleAllComments(){
-  if(commentsExpanded.has(activeBlogId))commentsExpanded.delete(activeBlogId); else commentsExpanded.add(activeBlogId);
-  renderComments();
-}
-/* Post khulle shei post-er latest comment Supabase theke ene count/list update kori (onno visitor-er comment-o dhora poribe) */
-async function refreshCommentsFor(postId){
-  try{
-    const {data,error}=await sb.from('blog_comments').select('post_id,name,text,created_at').eq('post_id',postId).order('created_at',{ascending:true});
-    if(error)throw error;
-    getState(postId).comments=(data||[]).map(r=>({name:r.name,text:r.text,at:new Date(r.created_at).getTime()}));
-    if(activeBlogId===postId)renderComments();
-    renderBlogs();
-  }catch(e){console.error('Could not refresh comments:',e);}
+  list.innerHTML=st.comments.length?st.comments.slice().reverse().map(c=>`<div class="comment-item"><b>${esc(c.name)}</b><p>${esc(c.text)}</p></div>`).join(''):'<p style="font-size:13px;color:var(--text-dim);">Be the first to comment.</p>';
 }
 
 document.getElementById('commentForm').addEventListener('submit',e=>{
