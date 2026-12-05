@@ -3,6 +3,30 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<style id="fs-sharing-css">
+html.fs-sharing{background:#0e1627!important}
+html.fs-sharing body{visibility:hidden!important}
+html.fs-sharing #blogModal.open{visibility:visible!important}
+</style>
+<script id="fs-sharing-early">
+/* Shared post link: homepage shuru theke lukano thake (flash hoy na), shudhu post dekhay.
+   Post bondho korle (ba post na pele) homepage dekha jay. */
+(function(){
+  var d=document.documentElement;
+  function has(){
+    try{
+      if(/^#\/?(?:blog|post|p)[-\/=]?\d+\/?$/i.test(location.hash))return true;
+      var q=new URLSearchParams(location.search);
+      var k=['blog','post','p','id','b'];
+      for(var i=0;i<k.length;i++){var v=q.get(k[i]); if(v&&/^\d+$/.test(v))return true;}
+      if(/\/p\/\d+\/?$/.test(location.pathname))return true;
+    }catch(e){}
+    return false;
+  }
+  window.fsRevealSite=function(){d.classList.remove('fs-sharing');};
+  if(has()){ d.classList.add('fs-sharing'); setTimeout(window.fsRevealSite,8000); /* failsafe */ }
+})();
+</script>
 <script id="fs-phone-desktop-fix">
 /* ===== Smartphone "Desktop site" mode fix =====
    Only runs when a phone is showing the page in "Desktop site" mode (layout viewport ~980px
@@ -4145,7 +4169,7 @@ let sharedPostHandled=false;
 function tryOpenSharedPost(){
   const id=getSharedIdFromUrl(); if(id===null)return;
   if(!blogs.some(b=>b.id===id))return;       /* post ekhono load hoy nai, pore abar try hobe */
-  if(sharedPostHandled && activeBlogId===id)return;
+  if(sharedPostHandled)return;               /* shared post ekbarই khulbe; pore user onno post khulle ar override korbe na */
   sharedPostHandled=true;
   showSharedPost(id);
 }
@@ -4156,7 +4180,7 @@ function showSharedPost(id){
     const t=document.getElementById('blog-card-'+id)||document.getElementById('blogs');
     if(t)t.scrollIntoView({behavior:'smooth',block:'center'});
   };
-  setTimeout(go,300); setTimeout(go,1500);
+  setTimeout(function(){if(activeBlogId===null||activeBlogId===id)go();},300); setTimeout(function(){if(activeBlogId===null||activeBlogId===id)go();},1500);
   if(AUTO_OPEN_SHARED_POST)openBlog(id);
 }
 function postUrl(post){
@@ -4226,6 +4250,7 @@ async function loadBlogData(){
   renderBlogs();
   if(activeBlogId!==null) openBlog(activeBlogId);
   else tryOpenSharedPost();
+  if(activeBlogId===null && window.fsRevealSite)window.fsRevealSite();
 }
 
 async function toggleReactionFor(postId,type){
@@ -4475,7 +4500,7 @@ function openBlog(id){
   renderComments();
   modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden';
 }
-function closeBlog(){document.getElementById('blogDialogMedia').innerHTML='';document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;}
+function closeBlog(){document.getElementById('blogDialogMedia').innerHTML='';document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;if(window.fsRevealSite)window.fsRevealSite();}
 async function shareBlog(){
   const post=blogs.find(x=>x.id===activeBlogId); if(!post)return;
   const loc=getLocal(activeBlogId); loc.shares++; saveLocal();
