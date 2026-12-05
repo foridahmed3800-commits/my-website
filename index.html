@@ -4141,19 +4141,8 @@ function viewAllBlogs(){
   if(t)setTimeout(function(){t.scrollIntoView({behavior:'smooth',block:'start'});},50);
 }
 function renderMorePosts(id){
-  const box=document.getElementById('blogMore'); if(!box)return;
-  const i=blogs.findIndex(b=>b.id===id);
-  const newer=i>0?blogs[i-1]:null, older=(i>=0&&i<blogs.length-1)?blogs[i+1]:null;
-  const others=blogs.filter(b=>b.id!==id).slice(0,6);
-  if(!others.length){box.innerHTML='';return;}
-  box.innerHTML=
-    '<div class="blog-nav">'+
-      (newer?'<button type="button" onclick="openOtherBlog('+newer.id+')">← নতুন পোস্ট</button>':'<span></span>')+
-      (older?'<button type="button" onclick="openOtherBlog('+older.id+')">পুরনো পোস্ট →</button>':'<span></span>')+
-    '</div>'+
-    '<h3>আরও পোস্ট পড়ুন</h3>'+
-    '<ul class="blog-more-list">'+others.map(b=>'<li><button type="button" onclick="openOtherBlog('+b.id+')"><span>'+esc(b.date)+'</span>'+esc(b.title)+'</button></li>').join('')+'</ul>'+
-    '<button type="button" class="blog-all-btn" onclick="viewAllBlogs()">সব পোস্ট দেখুন</button>';
+  /* "আরও পোস্ট পড়ুন" section removed */
+  const box=document.getElementById('blogMore'); if(box)box.innerHTML='';
 }
 function showSharedPost(id){
   sharedPostId=id; renderBlogs();
@@ -5926,7 +5915,10 @@ window.addEventListener('resize',()=>{if(window.innerWidth>860 && !document.docu
    background = invisible title, as reported. Restore a dark, readable
    color here so it matches the popup's actual (light) background. */
 .blog-dialog-content h2,
-#blogModalTitle{color:var(--navy)!important;}
+#blogModalTitle,
+.blog-dialog-content h3,
+.blog-dialog .comment-box h3,
+.blog-dialog .comment-item b{color:var(--navy)!important;}
 </style>
 
 <style id="fs-blog-modal-app-fix">
