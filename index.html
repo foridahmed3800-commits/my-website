@@ -6799,5 +6799,42 @@ body.light-theme .comment-item p{color:#5b6b80!important}
   };
 })();
 </script>
+<script id="fs-inapp-browser-help">
+/* Facebook / Lite / Messenger / Instagram in-app browser: zoom-fullscreen-e page reload hoy.
+   1) scroll position mone rakhe, reload hole ager jaygay fire ase
+   2) "Chrome-e kholo" bar dekhay (Chrome-e reload problem hoy na) */
+(function(){
+  var ua=navigator.userAgent||'';
+  var inApp=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\//i.test(ua);
+  var K='fsScrollY', t;
+  try{
+    addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(function(){try{sessionStorage.setItem(K,String(scrollY));}catch(e){}},150);},{passive:true});
+    addEventListener('load',function(){
+      var y=parseInt(sessionStorage.getItem(K)||'0',10);
+      var nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||{};
+      if(y>0&&(nav.type==='reload'||nav.type==='back_forward'||inApp)) setTimeout(function(){scrollTo(0,y);},600);
+    });
+  }catch(e){}
+  if(!inApp) return;
+  try{ if(sessionStorage.getItem('fsChromeBar')==='x') return; }catch(e){}
+  function bar(){
+    var b=document.createElement('div');
+    b.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:2147483600;background:#0c1712;color:#eafff1;border:1px solid #00f56b;border-radius:14px;padding:10px 12px;font:600 12px/1.4 Inter,Arial,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.4)';
+    b.innerHTML='<span style="flex:1">Zoom/video fullscreen-e page refresh hole Chrome-e kholo.</span>'+
+      '<button type="button" id="fsOpenChrome" style="background:#00f56b;color:#00130a;border:0;border-radius:999px;padding:8px 12px;font-weight:800">Chrome-e kholo</button>'+
+      '<button type="button" id="fsCloseBar" aria-label="Close" style="background:none;border:0;color:#9fb3a8;font-size:20px">\u00d7</button>';
+    document.body.appendChild(b);
+    document.getElementById('fsCloseBar').onclick=function(){b.remove();try{sessionStorage.setItem('fsChromeBar','x');}catch(e){}};
+    document.getElementById('fsOpenChrome').onclick=function(){
+      var cur=location.href;
+      if(/Android/i.test(ua)){
+        try{var u=new URL(cur);location.href='intent://'+u.host+u.pathname+u.search+u.hash+'#Intent;scheme=https;package=com.android.chrome;end';return;}catch(e){}
+      }
+      window.open(cur,'_blank');
+    };
+  }
+  if(document.body) setTimeout(bar,1500); else addEventListener('DOMContentLoaded',function(){setTimeout(bar,1500);});
+})();
+</script>
 </body>
 </html>
