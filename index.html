@@ -2454,6 +2454,7 @@ img, video, iframe, canvas, svg {
 .about-frame.about-photo-frame{height:auto!important;min-height:0!important;aspect-ratio:2/3;max-height:680px}
 .about-photo{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center 12%!important}
 </style>
+<style id="fs-no-pull-refresh">html,body{overscroll-behavior-y:contain!important}#blogModal,.blog-dialog{overscroll-behavior:contain!important}</style>
 </head>
 <body>
 
@@ -6782,5 +6783,21 @@ body.light-theme .comment-item p{color:#5b6b80!important}
 })();
 </script>
 
+<script id="fs-keep-post-open">
+/* Browser jodi page refresh kore dey (pull-to-refresh / memory), tobuo khola post abar khule jabe, home-e jabe na */
+(function(){
+  var o=window.openBlog, c=window.closeBlog;
+  if(typeof o==='function') window.openBlog=function(id){
+    var r=o.apply(this,arguments);
+    try{history.replaceState(null,'',location.pathname+location.search+'#blog-'+id);}catch(e){}
+    return r;
+  };
+  if(typeof c==='function') window.closeBlog=function(){
+    var r=c.apply(this,arguments);
+    try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+    return r;
+  };
+})();
+</script>
 </body>
 </html>
