@@ -56,7 +56,7 @@ html.fs-sharing #blogModal.open{visibility:visible!important}
   var t; window.addEventListener('resize',function(){
     clearTimeout(t); t=setTimeout(function(){
       var n=detect();
-      if(!!n!==!!st || (n&&st&&Math.abs(n.W-st.W)>40)) location.reload();
+      /* reload bondho: video fullscreen/zoom korle page home-e chole jeto */ void n;
     },500);
   });
   if(!st) return;
@@ -4555,9 +4555,7 @@ function mediaHTML(post,modal=false){
       // Fast path: YouTube iframe is heavy (~1MB each). Cards show a lightweight
       // thumbnail + play button; the real player loads only on click.
       // In the modal (single video) the player loads straight away.
-      player=modal
-        ? `<iframe src="${esc(ytEmbedSrc(id))}" title="${esc(post.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
-        : `<button type="button" class="yt-facade" data-yt="${esc(id)}" aria-label="Play video: ${esc(post.title)}" style="background-image:url('https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg')"><span class="yt-play"></span></button>`;
+      player=`<button type="button" class="yt-facade" data-yt="${esc(id)}" aria-label="Play video: ${esc(post.title)}" style="background-image:url('https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg')"><span class="yt-play"></span></button>`;
     } else {
       const embedUrl=toEmbedUrl(post.video);
       player=embedUrl
@@ -4578,6 +4576,10 @@ document.addEventListener('click',e=>{
   f.title=b.getAttribute('aria-label')||'YouTube video';
   f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
   f.allowFullscreen=true;
+  f.addEventListener('load',function(){
+    var send=function(){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');}catch(_){}};
+    send(); setTimeout(send,400); setTimeout(send,1200);
+  });
   b.replaceWith(f);
   if(window.__setCurrentMedia) window.__setCurrentMedia(f);
 });
