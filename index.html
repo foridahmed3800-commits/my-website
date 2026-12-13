@@ -4456,8 +4456,76 @@ function ytId(url){
   return m?m[1]:null;
 }
 function ytEmbedSrc(id){
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&modestbranding=1`;
+  const origin=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}`;
 }
+
+
+// ===== Single-player manager =====
+// Only ONE media item (video / audio / YouTube / Vimeo / Drive embed) plays at a
+// time. When a new one starts, the previously playing one is paused/stopped.
+(function(){
+  let current=null;
+  const isMakkah=el=>!!(el&&el.id&&el.id.indexOf('v8Makkah')===0); // live stream is separate
+  const isYT=src=>/youtube(-nocookie)?\.com\/embed\//.test(src||'');
+  const isVimeo=src=>/player\.vimeo\.com\//.test(src||'');
+  function post(f,msg,origin){try{f.contentWindow.postMessage(typeof msg==='string'?msg:JSON.stringify(msg),origin||'*');}catch(e){}}
+
+  function pauseEl(el){
+    if(!el||!el.isConnected)return;
+    if(el.tagName==='VIDEO'||el.tagName==='AUDIO'){ try{el.pause();}catch(e){} return; }
+    if(el.tagName==='IFRAME'){
+      const src=el.src||'';
+      if(isYT(src)) post(el,{event:'command',func:'pauseVideo',args:[]});
+      else if(isVimeo(src)) post(el,{method:'pause'});
+      else { try{ el.src=el.src; }catch(e){} } // Drive/other embeds: reload = stop
+    }
+  }
+  function setCurrent(el){
+    if(!el||isMakkah(el))return;
+    document.querySelectorAll('video,audio').forEach(m=>{ if(m!==el&&!isMakkah(m)&&!m.paused) pauseEl(m); });
+    if(current&&current!==el) pauseEl(current);
+    current=el;
+  }
+  window.__setCurrentMedia=setCurrent;
+
+  // 1) native <video>/<audio>: 'play' doesn't bubble, so listen in capture phase
+  document.addEventListener('play',e=>{
+    const t=e.target; if(t&&(t.tagName==='VIDEO'||t.tagName==='AUDIO')) setCurrent(t);
+  },true);
+
+  // 2) YouTube / Vimeo iframes: subscribe to their player events once loaded
+  document.addEventListener('load',e=>{
+    const f=e.target; if(!f||f.tagName!=='IFRAME'||isMakkah(f))return;
+    const src=f.src||'';
+    if(isYT(src)){
+      post(f,{event:'listening',id:1,channel:'widget'});
+      post(f,{event:'command',func:'addEventListener',args:['onStateChange']});
+    }else if(isVimeo(src)){
+      post(f,{method:'addEventListener',value:'play'});
+    }
+  },true);
+  window.addEventListener('message',e=>{
+    let d=e.data; if(typeof d==='string'){ try{d=JSON.parse(d);}catch(_){return;} }
+    if(!d||typeof d!=='object')return;
+    const f=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow===e.source);
+    if(!f||isMakkah(f))return;
+    if(/youtube(-nocookie)?\.com$/.test(e.origin)){
+      const st=d.event==='onStateChange'?d.info:(d.info&&d.info.playerState);
+      if(st===1) setCurrent(f);               // 1 = playing
+    }else if(/vimeo\.com$/.test(e.origin)){
+      if(d.event==='play') setCurrent(f);
+    }
+  });
+
+  // 3) Any iframe the visitor clicks into (e.g. Google Drive player) counts as "now playing"
+  window.addEventListener('blur',()=>{
+    setTimeout(()=>{
+      const a=document.activeElement;
+      if(a&&a.tagName==='IFRAME'&&!isMakkah(a)) setCurrent(a);
+    },0);
+  });
+})();
 
 function mediaHTML(post,modal=false){
   const cls=modal?'':'blog-media';
@@ -4492,6 +4560,7 @@ document.addEventListener('click',e=>{
   f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
   f.allowFullscreen=true;
   b.replaceWith(f);
+  if(window.__setCurrentMedia) window.__setCurrentMedia(f);
 });
 // Warm up the connection to YouTube when the user hovers/touches a thumbnail
 (function(){
