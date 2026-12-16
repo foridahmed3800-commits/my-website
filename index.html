@@ -4477,7 +4477,7 @@ function ytId(url){
 }
 function ytEmbedSrc(id){
   const origin=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}`;
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}`;
 }
 
 
@@ -4581,6 +4581,20 @@ document.addEventListener('click',e=>{
     var send=function(){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');}catch(_){}};
     send(); setTimeout(send,400); setTimeout(send,1200);
   });
+  // 1-tap play: muted autoplay hamesha chole (WebView-e-o), tarpor sound on kore dei
+  var unm=function(ev){
+    if(ev.source!==f.contentWindow)return;
+    var d=ev.data; if(typeof d==='string'){try{d=JSON.parse(d);}catch(_){return;}}
+    if(!d||typeof d!=='object')return;
+    var st=d.event==='onStateChange'?d.info:(d.info&&d.info.playerState);
+    if(st===1){
+      var go=function(){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');f.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');}catch(_){}};
+      go(); setTimeout(go,300); setTimeout(go,900);
+      window.removeEventListener('message',unm);
+    }
+  };
+  window.addEventListener('message',unm);
+  setTimeout(function(){window.removeEventListener('message',unm);},20000);
   b.replaceWith(f);
   if(window.__setCurrentMedia) window.__setCurrentMedia(f);
 });
@@ -6815,7 +6829,8 @@ body.light-theme .comment-item p{color:#5b6b80!important}
       if(y>0&&(nav.type==='reload'||nav.type==='back_forward'||inApp)) setTimeout(function(){scrollTo(0,y);},600);
     });
   }catch(e){}
-  if(!inApp) return;
+  var wv=/; wv\)/.test(ua), force=/[?&]fsbar=1/.test(location.search);
+  if(!(inApp||wv||force)) return;
   /* Notification ekhon shudhu tokhon ashe jokhon blog-er image/crop (zoom) click kora hoy, 5 second er jonno */
   var bar=null, timer=null;
   function hideBar(){ clearTimeout(timer); if(bar){ bar.remove(); bar=null; } }
@@ -6844,6 +6859,11 @@ body.light-theme .comment-item p{color:#5b6b80!important}
     if(!(t.closest('#blogGrid .blog-media')||t.closest('#blogDialogMedia')))return;
     showBar();
   },true);
+  // zoom viewer (#fsLb) jekhanei khule, notification dekhao
+  try{
+    var lb=document.getElementById('fsLb');
+    if(lb) new MutationObserver(function(){ if(lb.classList.contains('open')) showBar(); else hideBar(); }).observe(lb,{attributes:true,attributeFilter:['class']});
+  }catch(e){}
 })();
 </script>
 <style id="fs-blog-close-fixed">
