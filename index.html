@@ -6923,5 +6923,55 @@ html body #blogModal .blog-action .lbl{font-style:normal}
   html body #blogModal .blog-action span{font-size:12px;font-weight:800}
 }
 </style>
+
+<style id="fs-blog-excerpt-expand">
+/* Blog card: "…" ba lekhar upor click korle puro text dekha jay, abar click korle chhoto hoy */
+#blogGrid .blog-excerpt{cursor:pointer}
+#blogGrid .blog-excerpt.is-expanded{display:block!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;overflow:visible!important;max-height:none!important;white-space:pre-line}
+#blogGrid .fs-excerpt-toggle{display:none;align-self:flex-start;margin:-4px 0 10px;padding:4px 0;border:0;background:none;color:#00f56b;font:700 12.5px/1.2 Inter,Arial,sans-serif;cursor:pointer;letter-spacing:.01em}
+#blogGrid .fs-excerpt-toggle.show{display:inline-block}
+body.light-theme #blogGrid .fs-excerpt-toggle{color:#1457d9}
+</style>
+<script id="fs-blog-excerpt-expand-js">
+(function(){
+  var grid=document.getElementById('blogGrid'); if(!grid) return;
+  function setState(p,t,open){
+    p.classList.toggle('is-expanded',open);
+    if(t) t.textContent=open?'কম দেখান ▲':'… আরও দেখুন ▼';
+    if(t) t.setAttribute('aria-expanded',open?'true':'false');
+  }
+  function prep(){
+    grid.querySelectorAll('.blog-excerpt').forEach(function(p){
+      if(p.__fsx) return; p.__fsx=1;
+      var t=document.createElement('button');
+      t.type='button'; t.className='fs-excerpt-toggle'; t.textContent='… আরও দেখুন ▼';
+      p.parentNode.insertBefore(t,p.nextSibling);
+      p.__t=t;
+      /* shudhu tokhon dekhabe jokhon text sotti kata hoyeche */
+      requestAnimationFrame(function(){
+        if(p.scrollHeight>p.clientHeight+2) t.classList.add('show'); else p.style.cursor='default';
+      });
+    });
+  }
+  function toggle(p){
+    var t=p.__t; if(!t||!t.classList.contains('show')&&!p.classList.contains('is-expanded')) return;
+    setState(p,t,!p.classList.contains('is-expanded'));
+  }
+  grid.addEventListener('click',function(e){
+    var p=e.target.closest&&e.target.closest('.blog-excerpt');
+    if(p){ toggle(p); return; }
+    var b=e.target.closest&&e.target.closest('.fs-excerpt-toggle');
+    if(b){ var pp=b.previousElementSibling; if(pp&&pp.classList.contains('blog-excerpt')) toggle(pp); }
+  });
+  new MutationObserver(function(){ prep(); }).observe(grid,{childList:true});
+  window.addEventListener('resize',function(){
+    grid.querySelectorAll('.blog-excerpt').forEach(function(p){
+      if(!p.__t||p.classList.contains('is-expanded')) return;
+      p.__t.classList.toggle('show',p.scrollHeight>p.clientHeight+2);
+    });
+  });
+  prep();
+})();
+</script>
 </body>
 </html>
