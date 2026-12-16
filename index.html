@@ -4488,7 +4488,7 @@ function ytId(url){
 }
 function ytEmbedSrc(id){
   const origin=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}`;
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}`;
 }
 
 
@@ -4589,8 +4589,10 @@ document.addEventListener('click',e=>{
   f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
   f.allowFullscreen=true;
   f.addEventListener('load',function(){
-    var send=function(){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');}catch(_){}};
-    send(); setTimeout(send,400); setTimeout(send,1200);
+    /* 1 click-e play: muted autoplay browser block kore na; tarpor sound on kora hoy */
+    var cmd=function(fn,a){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:a||[]}),'*');}catch(_){}};
+    var go=function(){cmd('playVideo'); cmd('unMute'); cmd('setVolume',[100]);};
+    go(); [300,700,1200,2000,3000].forEach(function(t){setTimeout(go,t);});
   });
   b.replaceWith(f);
   if(window.__setCurrentMedia) window.__setCurrentMedia(f);
