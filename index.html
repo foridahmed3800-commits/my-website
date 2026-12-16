@@ -6885,5 +6885,28 @@ html.fs-burger .qq-mobile a{color:#fff;border-color:var(--qq-line)}
 html.fs-burger .mobile-menu-inner a:last-child{border-bottom:0}
 html.fs-burger body.menu-open{overflow:hidden}
 </style>
+
+<style id="fs-blog-close-fixed">
+/* Blog popup: X (close) button screen-er upore fixed thake, scroll korleo dekha jay.
+   Popup header-er upore ashe, tai X kokhono header/chhobir pichone lukay na. */
+html body #blogModal{z-index:2147483000!important;padding:12px!important;padding-top:calc(12px + env(safe-area-inset-top,0px))!important;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;align-items:flex-start!important}
+html body #blogModal.open{align-items:flex-start!important}
+html body #blogModal .blog-dialog{max-height:calc(100vh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;margin-top:0!important}
+html body #blogModal .blog-dialog > .blog-close{
+  position:fixed!important;
+  top:calc(14px + env(safe-area-inset-top,0px))!important;
+  right:calc(14px + env(safe-area-inset-right,0px))!important;
+  left:auto!important;bottom:auto!important;margin:0!important;
+  width:46px!important;height:46px!important;
+  display:flex!important;align-items:center;justify-content:center;
+  z-index:2147483600!important;
+  background:rgba(3,10,7,.92)!important;color:#fff!important;
+  border:1px solid rgba(255,255,255,.5)!important;
+  box-shadow:0 6px 22px rgba(0,0,0,.45)!important;
+  font-size:24px;line-height:1;touch-action:manipulation;
+}
+html body #blogModal:not(.open) .blog-close{display:none!important}
+html body #blogModal #blogModalDate,html body #blogModal #blogModalTitle{padding-right:56px}
+</style>
 </body>
 </html>
