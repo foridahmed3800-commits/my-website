@@ -4677,12 +4677,12 @@ function renderBlogs(){
 function blogActionsHTML(id){
   const st=getState(id);
   return `
-    <button class="blog-action like ${st.liked?'active':''}" onclick="toggleReaction('like')">${icon.like} Like <span>${st.likes}</span></button>
-    <button class="blog-action dislike ${st.disliked?'active':''}" onclick="toggleReaction('dislike')">${icon.dislike} Dislike <span>${st.dislikes}</span></button>
-    <button class="blog-action" onclick="focusComment()">${icon.comment} Comment <span>${st.comments.length}</span></button>
-    <button class="blog-action save ${st.saved?'active':''}" onclick="toggleSave()">${icon.save} Save <span>${st.saves}</span></button>
-    <button class="blog-action" onclick="shareBlog()">${icon.share} Share <span>${getLocal(activeBlogId).shares}</span></button>
-    <button class="blog-action" onclick="copyBlogLink()">${icon.copy} Copy link <span>${getLocal(activeBlogId).copies}</span></button>`;
+    <button title="Like" aria-label="Like" class="blog-action like ${st.liked?'active':''}" onclick="toggleReaction('like')">${icon.like} <em class="lbl">Like</em> <span>${st.likes}</span></button>
+    <button title="Dislike" aria-label="Dislike" class="blog-action dislike ${st.disliked?'active':''}" onclick="toggleReaction('dislike')">${icon.dislike} <em class="lbl">Dislike</em> <span>${st.dislikes}</span></button>
+    <button title="Comment" aria-label="Comment" class="blog-action" onclick="focusComment()">${icon.comment} <em class="lbl">Comment</em> <span>${st.comments.length}</span></button>
+    <button title="Save" aria-label="Save" class="blog-action save ${st.saved?'active':''}" onclick="toggleSave()">${icon.save} <em class="lbl">Save</em> <span>${st.saves}</span></button>
+    <button title="Share" aria-label="Share" class="blog-action" onclick="shareBlog()">${icon.share} <em class="lbl">Share</em> <span>${getLocal(activeBlogId).shares}</span></button>
+    <button title="Copy link" aria-label="Copy link" class="blog-action" onclick="copyBlogLink()">${icon.copy} <em class="lbl">Copy link</em> <span>${getLocal(activeBlogId).copies}</span></button>`;
 }
 
 /* Update only the buttons / counters / comments. The video or image is never touched,
@@ -6907,6 +6907,21 @@ html body #blogModal .blog-dialog > .blog-close{
 }
 html body #blogModal:not(.open) .blog-close{display:none!important}
 html body #blogModal #blogModalDate,html body #blogModal #blogModalTitle{padding-right:56px}
+</style>
+
+<style id="fs-blog-actions-row">
+/* Blog post: Like / Dislike / Comment / Save / Share / Copy link -- sob somoy ek line (horizontal) */
+html body #blogModal .blog-actions{display:flex!important;flex-wrap:nowrap!important;gap:8px!important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+html body #blogModal .blog-actions::-webkit-scrollbar{display:none}
+html body #blogModal .blog-action{flex:1 1 0;min-width:0;justify-content:center;white-space:nowrap}
+html body #blogModal .blog-action .lbl{font-style:normal}
+@media(max-width:640px){
+  html body #blogModal .blog-actions{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px!important;overflow:visible}
+  html body #blogModal .blog-action{flex-direction:column;gap:3px!important;padding:9px 0!important;min-height:54px!important;border-radius:12px!important;font-size:12px!important;line-height:1.1}
+  html body #blogModal .blog-action .lbl{display:none}
+  html body #blogModal .blog-action svg{width:19px!important;height:19px!important}
+  html body #blogModal .blog-action span{font-size:12px;font-weight:800}
+}
 </style>
 </body>
 </html>
