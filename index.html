@@ -3,6 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script id="fs-inapp-flag">/* FB Lite / Messenger / Instagram in-app browser detect */
+(function(){try{if(/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\//i.test(navigator.userAgent||''))document.documentElement.classList.add('fs-inapp');}catch(e){}})();
+</script>
+<style id="fs-width-guard">
+html,body{max-width:100%;overflow-x:hidden;overflow-x:clip}
+html.fs-inapp,html.fs-inapp body{width:100%;min-width:0;overflow-x:hidden !important;overflow-x:clip !important;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html.fs-inapp section,html.fs-inapp header,html.fs-inapp footer,html.fs-inapp main{max-width:100vw;overflow-x:clip}
+html.fs-inapp img,html.fs-inapp video,html.fs-inapp iframe,html.fs-inapp canvas,html.fs-inapp svg{max-width:100%}
+html.fs-inapp .service-marquee,html.fs-inapp .b2b-marquee,html.fs-inapp .signal-marquee,html.fs-inapp .service-scroller{max-width:100vw;overflow:hidden}
+</style>
 <style id="fs-sharing-css">
 html.fs-sharing{background:#0e1627!important}
 html.fs-sharing body{visibility:hidden!important}
@@ -46,6 +56,7 @@ html.fs-sharing #blogModal.open{visibility:visible!important}
     }catch(e){return null;}
   }
   var st=detect(), d=document.documentElement;
+  if(d.classList.contains('fs-inapp')) st=null;
   if(st){
     d.classList.add('fs-pd','fs-pd-wait');
     d.style.zoom=st.z;
@@ -92,8 +103,7 @@ html.fs-sharing #blogModal.open{visibility:visible!important}
 </script>
 <style id="fs-phone-desktop-css">
 /* only active in phone + "Desktop site" mode */
-html.fs-pd{overflow-x:hidden !important; max-width:100% !important;}
-html.fs-pd body{max-width:100% !important;}
+html.fs-pd, html.fs-pd body{overflow-x:hidden !important; max-width:100% !important;}
 html.fs-pd-wait body{visibility:hidden !important;}
 html.fs-pd img, html.fs-pd video, html.fs-pd canvas, html.fs-pd iframe{max-width:100%;}
 </style>
@@ -6801,14 +6811,13 @@ body.light-theme .comment-item p{color:#5b6b80!important}
 })();
 </script>
 <script id="fs-inapp-browser-help">
-/* Facebook Lite / Messenger / Instagram in-app browser fix:
-   1) fullscreen/zoom theke ferar por scroll position ager jaygay thake
-   2) width/orientation change hole layout sync kore (kono bar/message nai) */
+/* Facebook / Lite / Messenger / Instagram in-app browser: zoom-fullscreen-e page reload hoy.
+   1) scroll position mone rakhe, reload hole ager jaygay fire ase
+   (Chrome-e kholo bar remove kora hoyeche) */
 (function(){
   var ua=navigator.userAgent||'';
   var inApp=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\//i.test(ua);
-  var d=document.documentElement, K='fsScrollY', t;
-  if(inApp) d.classList.add('fs-inapp');
+  var K='fsScrollY', t;
   try{
     addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(function(){try{sessionStorage.setItem(K,String(scrollY));}catch(e){}},150);},{passive:true});
     addEventListener('load',function(){
@@ -6817,36 +6826,7 @@ body.light-theme .comment-item p{color:#5b6b80!important}
       if(y>0&&(nav.type==='reload'||nav.type==='back_forward'||inApp)) setTimeout(function(){scrollTo(0,y);},600);
     });
   }catch(e){}
-  if(!inApp) return;
-  function sync(){
-    var w=document.documentElement.clientWidth||innerWidth;
-    d.style.setProperty('--app-vw',w+'px');
-    d.classList.toggle('fs-inapp-land', innerWidth>innerHeight && innerHeight<560);
-  }
-  sync();
-  addEventListener('resize',function(){clearTimeout(sync._t);sync._t=setTimeout(sync,120);});
-  addEventListener('orientationchange',function(){setTimeout(sync,350);});
-  addEventListener('load',sync);
 })();
 </script>
-<style id="fs-inapp-css">
-/* FB Lite / Messenger in-app browser width + landscape fix */
-html.fs-inapp{max-width:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html.fs-inapp body{max-width:100%;min-width:0}
-html.fs-inapp img,html.fs-inapp video,html.fs-inapp canvas,html.fs-inapp iframe,html.fs-inapp table{max-width:100%}
-/* landscape (short screen): floating widgets content-er upor bashe na */
-html.fs-inapp-land #cmhud,
-html.fs-inapp-land .fs-command-dock{display:none !important}
-html.fs-inapp-land .whatsapp-float{width:44px;height:44px;right:12px;bottom:12px}
-html.fs-inapp-land .whatsapp-float svg{width:22px;height:22px}
-html.fs-inapp-land .whatsapp-label{display:none}
-html.fs-inapp-land .hero{padding-top:56px;padding-bottom:40px}
-@media (max-height:560px) and (orientation:landscape) and (pointer:coarse){
-  #cmhud,.fs-command-dock{display:none !important}
-  .whatsapp-float{width:44px;height:44px;right:12px;bottom:12px}
-  .whatsapp-float svg{width:22px;height:22px}
-  .whatsapp-label{display:none}
-}
-</style>
 </body>
 </html>
