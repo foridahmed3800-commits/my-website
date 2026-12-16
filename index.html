@@ -574,7 +574,7 @@ html.fs-pd img, html.fs-pd video, html.fs-pd canvas, html.fs-pd iframe{max-width
   }
   .socials a:hover{background:var(--blue); border-color:var(--blue);}
 
-  @media (max-width: 860px){
+  @media (max-width:860px),(pointer:coarse) and (max-height:520px){
     .nav-links{display:none;}
     .burger{display:flex;}
     .hero-grid{grid-template-columns:1fr;}
@@ -699,7 +699,7 @@ html.fs-pd img, html.fs-pd video, html.fs-pd canvas, html.fs-pd iframe{max-width
     .cta-strip{padding:52px 36px;}
   }
 
-  @media (max-width:860px){
+  @media (max-width:860px),(pointer:coarse) and (max-height:520px){
     header{background:rgba(247,245,240,.94);}
     nav{padding:16px 0;min-height:68px;}
     .nav-links{display:none;}
@@ -1871,7 +1871,7 @@ body::before{
 .fs-app-download-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#00f56b;color:#00130a;font-size:21px;font-weight:900;box-shadow:0 0 16px rgba(0,245,107,.3)}
 .fs-app-download-copy{display:flex;flex-direction:column;gap:2px}.fs-app-download-copy b{font-size:11px;font-weight:900;letter-spacing:.01em}.fs-app-download-copy small{font-size:8px;color:#9ccbb0;letter-spacing:.04em}
 @media(max-width:1100px){.fs-app-download{padding-right:11px;gap:7px}.fs-app-download-copy b{font-size:10px}}
-@media(max-width:860px){.fs-app-download{display:none!important}}
+@media (max-width:860px),(pointer:coarse) and (max-height:520px){.fs-app-download{display:none!important}}
 .mobile-menu .fs-app-download-mobile{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 4px;padding:14px 16px;border:1px solid rgba(0,245,107,.5);border-radius:14px;background:linear-gradient(120deg,rgba(0,245,107,.16),rgba(31,230,255,.08));color:#eafff1!important;font-weight:900;box-shadow:0 0 22px rgba(0,245,107,.12)}
 .mobile-menu .fs-app-download-mobile small{display:block;color:#8fbba0;font-size:10px;font-weight:600;margin-top:3px}
 </style>
@@ -1909,7 +1909,7 @@ body::before{
 .qq-get:hover{transform:translateY(-2px);box-shadow:0 0 38px rgba(0,245,107,.34)!important;filter:saturate(1.1);}
 .fs-nav-divider{width:1px;height:25px;background:rgba(0,245,107,.13);margin:0 2px;}
 @media(max-width:1100px){.qq-logo{min-width:155px}.qq-nav>a{padding:0 8px!important;font-size:10.5px!important}.qq-nav{gap:2px!important}.qq-get{padding:0 17px!important}.qq-signin{padding:0 13px!important}}
-@media(max-width:860px){.qq-header nav{min-height:64px!important}.qq-nav,.qq-nav-actions{display:none!important}.qq-header .burger{display:flex!important;margin-left:auto}.qq-header .burger span{background:#dfffea!important}}
+@media (max-width:860px),(pointer:coarse) and (max-height:520px){.qq-header nav{min-height:64px!important}.qq-nav,.qq-nav-actions{display:none!important}.qq-header .burger{display:flex!important;margin-left:auto}.qq-header .burger span{background:#dfffea!important}}
 </style>
 
 <style id="fs-theme-blog-polish">
@@ -2308,7 +2308,7 @@ body {
 img, video, iframe, canvas, svg {
   max-width: 100%;
 }
-@media (max-width: 860px) {
+@media (max-width:860px),(pointer:coarse) and (max-height:520px){
   .qq-header {
     padding-top: max(22px, env(safe-area-inset-top, 0px));
   }
@@ -4790,7 +4790,7 @@ if(mobileMenu){
   });
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mobileMenu?.classList.contains('open'))setMenu(false);});
-window.addEventListener('resize',()=>{if(window.innerWidth>860 && !document.documentElement.classList.contains('fs-pd'))setMenu(false);});
+window.addEventListener('resize',()=>{const compact=window.matchMedia('(max-width:860px),(pointer:coarse) and (max-height:520px)').matches;if(!compact && !document.documentElement.classList.contains('fs-pd'))setMenu(false);});
 
 </script>
 
@@ -6167,7 +6167,7 @@ window.addEventListener('resize',()=>{if(window.innerWidth>860 && !document.docu
 <style id="fs-blog-modal-app-fix">
 /* App/mobile: blog popup must start BELOW the sticky header, and the
    close (X) button stays visible + lower while the post scrolls. */
-@media (max-width:860px){
+@media (max-width:860px),(pointer:coarse) and (max-height:520px){
   .blog-modal{
     z-index:9990!important;
     padding:calc(var(--fs-hdr,96px) + 12px) 10px calc(12px + env(safe-area-inset-bottom,0px))!important;
@@ -6799,10 +6799,45 @@ body.light-theme .comment-item p{color:#5b6b80!important}
   };
 })();
 </script>
+<style id="fs-final-fixes">
+/* ===== Blog popup: close (X) button always visible, never scrolls away ===== */
+#blogModal.blog-modal{
+  z-index:9990!important;
+  padding:calc(var(--fs-hdr,72px) + 12px) 10px calc(12px + env(safe-area-inset-bottom,0px))!important;
+  align-items:flex-start!important;
+}
+#blogModal .blog-dialog{
+  max-height:calc(100vh - var(--fs-hdr,72px) - 24px - env(safe-area-inset-bottom,0px))!important;
+  max-height:calc(100dvh - var(--fs-hdr,72px) - 24px - env(safe-area-inset-bottom,0px))!important;
+  overscroll-behavior:contain;
+}
+#blogModal .blog-close{
+  position:sticky!important;top:12px!important;right:auto!important;
+  display:flex!important;align-items:center;justify-content:center;
+  margin:12px 12px -56px auto!important;
+  width:44px!important;height:44px!important;z-index:30!important;
+}
+#blogModal .blog-dialog-content{padding-top:22px!important}
+#blogModal #blogModalDate,#blogModal #blogModalTitle{padding-right:52px}
+
+/* ===== Android landscape: header + 3-line burger stay fixed & visible ===== */
+@media (pointer:coarse) and (max-height:520px){
+  .qq-nav,.qq-nav-actions{display:none!important}
+  .qq-header .burger{display:flex!important;margin-left:auto;flex:0 0 42px}
+  .qq-header .qq-search-m{display:grid!important}
+  header.qq-header{position:fixed!important;top:0!important;left:0!important;right:0!important;
+    padding-top:env(safe-area-inset-top,0px)!important;
+    padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+  header.qq-header nav{min-height:52px!important;padding:6px 0!important}
+  .qq-mobile,.mobile-menu{top:var(--fs-header-h,56px)!important;bottom:0!important;
+    -webkit-overflow-scrolling:touch}
+  .qq-logo small{display:none!important}
+}
+</style>
 <script id="fs-inapp-browser-help">
-/* Facebook / Lite / Messenger / Instagram in-app browser: zoom-fullscreen-e page reload hoy.
-   1) scroll position mone rakhe, reload hole ager jaygay fire ase
-   2) "Chrome-e kholo" bar dekhay (Chrome-e reload problem hoy na) */
+/* Facebook / FB Lite / Messenger / Instagram in-app browser:
+   - scroll position mone rakhe (reload hole ager jaygay fire ase)
+   - "Chrome-e kholo" bar: page load-e, fullscreen change-e, ar video tap korle dekhay */
 (function(){
   var ua=navigator.userAgent||'';
   var inApp=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\//i.test(ua);
@@ -6816,16 +6851,18 @@ body.light-theme .comment-item p{color:#5b6b80!important}
     });
   }catch(e){}
   if(!inApp) return;
-  try{ if(sessionStorage.getItem('fsChromeBar')==='x') return; }catch(e){}
-  function bar(){
-    var b=document.createElement('div');
+  var bar=null, lastClosed=0;
+  function showBar(){
+    if(bar&&document.body.contains(bar)) return;
+    if(Date.now()-lastClosed<8000) return;
+    var b=document.createElement('div'); bar=b;
     b.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:2147483600;background:#0c1712;color:#eafff1;border:1px solid #00f56b;border-radius:14px;padding:10px 12px;font:600 12px/1.4 Inter,Arial,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.4)';
     b.innerHTML='<span style="flex:1">Zoom/video fullscreen-e page refresh hole Chrome-e kholo.</span>'+
-      '<button type="button" id="fsOpenChrome" style="background:#00f56b;color:#00130a;border:0;border-radius:999px;padding:8px 12px;font-weight:800">Chrome-e kholo</button>'+
-      '<button type="button" id="fsCloseBar" aria-label="Close" style="background:none;border:0;color:#9fb3a8;font-size:20px">\u00d7</button>';
+      '<button type="button" class="fsOpenChrome" style="background:#00f56b;color:#00130a;border:0;border-radius:999px;padding:8px 12px;font-weight:800">Chrome-e kholo</button>'+
+      '<button type="button" class="fsCloseBar" aria-label="Close" style="background:none;border:0;color:#9fb3a8;font-size:20px">\u00d7</button>';
     document.body.appendChild(b);
-    document.getElementById('fsCloseBar').onclick=function(){b.remove();try{sessionStorage.setItem('fsChromeBar','x');}catch(e){}};
-    document.getElementById('fsOpenChrome').onclick=function(){
+    b.querySelector('.fsCloseBar').onclick=function(){b.remove();lastClosed=Date.now();};
+    b.querySelector('.fsOpenChrome').onclick=function(){
       var cur=location.href;
       if(/Android/i.test(ua)){
         try{var u=new URL(cur);location.href='intent://'+u.host+u.pathname+u.search+u.hash+'#Intent;scheme=https;package=com.android.chrome;end';return;}catch(e){}
@@ -6833,7 +6870,22 @@ body.light-theme .comment-item p{color:#5b6b80!important}
       window.open(cur,'_blank');
     };
   }
-  if(document.body) setTimeout(bar,1500); else addEventListener('DOMContentLoaded',function(){setTimeout(bar,1500);});
+  /* 1) page load */
+  function first(){setTimeout(showBar,1500);}
+  if(document.body) first(); else addEventListener('DOMContentLoaded',first);
+  /* 2) fullscreen enter/exit (video/zoom) */
+  ['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){
+    document.addEventListener(ev,function(){setTimeout(showBar,400);});
+  });
+  /* 3) user taps inside a video iframe (fullscreen button lives inside the player) */
+  addEventListener('blur',function(){
+    setTimeout(function(){
+      var a=document.activeElement;
+      if(a&&a.tagName==='IFRAME') showBar();
+    },300);
+  });
+  /* 4) rotate (fullscreen video often rotates the screen) */
+  addEventListener('orientationchange',function(){setTimeout(showBar,800);});
 })();
 </script>
 </body>
