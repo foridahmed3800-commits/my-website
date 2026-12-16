@@ -2484,6 +2484,23 @@ img, video, iframe, canvas, svg {
 .about-photo{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center 12%!important}
 </style>
 <style id="fs-no-pull-refresh">html,body{overscroll-behavior-y:contain!important}#blogModal,.blog-dialog{overscroll-behavior:contain!important}</style>
+<style id="fs-blog-vertical-feed">
+/* Blog posts: desktop-e Facebook feed-er moto ek column (vertical) */
+#blogGrid.blog-grid{
+  grid-template-columns:minmax(0,1fr)!important;
+  max-width:680px!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+  gap:22px!important;
+}
+#blogGrid.blog-grid .blog-card{width:100%!important;border-radius:16px!important}
+#blogGrid.blog-grid .blog-card:hover{transform:none!important}
+#blogGrid.blog-grid .blog-body{padding:20px 22px!important}
+#blogGrid.blog-grid .blog-empty{grid-column:auto!important}
+@media(max-width:900px){
+  #blogGrid.blog-grid{grid-template-columns:minmax(0,1fr)!important;max-width:100%!important}
+}
+</style>
 </head>
 <body>
 
