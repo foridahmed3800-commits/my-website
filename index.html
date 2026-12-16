@@ -16,6 +16,7 @@ html.fs-sharing #blogModal.open{visibility:visible!important}
   function has(){
     try{
       if(/^#\/?(?:blog|post|p)[-\/=]?\d+\/?$/i.test(location.hash))return true;
+      try{var r=JSON.parse(localStorage.getItem('fsOpenPost')||'null'); if(r&&r.id&&Date.now()-r.t<300000)return true;}catch(e){}
       var q=new URLSearchParams(location.search);
       var k=['blog','post','p','id','b'];
       for(var i=0;i<k.length;i++){var v=q.get(k[i]); if(v&&/^\d+$/.test(v))return true;}
@@ -6850,6 +6851,51 @@ body.light-theme .comment-item p{color:#5b6b80!important}
     var lb=document.getElementById('fsLb');
     if(lb) new MutationObserver(function(){ if(lb.classList.contains('open')) showBar(); else hideBar(); }).observe(lb,{attributes:true,attributeFilter:['class']});
   }catch(e){}
+})();
+</script>
+<script id="fs-restore-post">
+/* FB Lite / Messenger-er browser video fullscreen/zoom/rotate korle page reload kore home-e niye jay.
+   Tai khola blog post-er id + scroll position save rakhi, reload hole auto abar oi post khule dei. */
+(function(){
+  var K='fsOpenPost', MAXAGE=5*60*1000, modal=document.getElementById('blogModal');
+  if(!modal) return;
+  function dlg(){return document.querySelector('#blogModal .blog-dialog');}
+  function save(){
+    try{
+      if(typeof activeBlogId==='undefined'||activeBlogId===null||!modal.classList.contains('open'))return;
+      var d=dlg();
+      localStorage.setItem(K,JSON.stringify({id:activeBlogId,t:Date.now(),y:d?d.scrollTop:0}));
+    }catch(e){}
+  }
+  function clear(){try{localStorage.removeItem(K);}catch(e){}}
+  var hb=null;
+  function sync(){
+    if(modal.classList.contains('open')){ save(); if(!hb)hb=setInterval(save,1500); }
+    else { clear(); if(hb){clearInterval(hb);hb=null;} }
+  }
+  new MutationObserver(sync).observe(modal,{attributes:true,attributeFilter:['class']});
+  ['visibilitychange','pagehide','resize','orientationchange','fullscreenchange','webkitfullscreenchange'].forEach(function(ev){
+    (ev==='visibilitychange'?document:window).addEventListener(ev,save,true);
+    if(ev==='fullscreenchange'||ev==='webkitfullscreenchange')document.addEventListener(ev,save,true);
+  });
+  document.addEventListener('scroll',function(e){ if(e.target&&e.target.classList&&e.target.classList.contains('blog-dialog'))save(); },true);
+
+  // ---- reload-er por: save kora post abar kholo ----
+  var rec=null; try{rec=JSON.parse(localStorage.getItem(K)||'null');}catch(e){}
+  if(!rec||!rec.id||Date.now()-rec.t>MAXAGE){ clear(); return; }
+  var tries=0, iv=setInterval(function(){
+    tries++;
+    try{
+      if(typeof activeBlogId!=='undefined'&&activeBlogId===rec.id&&modal.classList.contains('open')){ clearInterval(iv); return; }
+      if(typeof blogs!=='undefined'&&blogs.some(function(b){return b.id===rec.id;})){
+        clearInterval(iv);
+        if(activeBlogId!==rec.id) window.openBlog(rec.id);
+        [300,900,2000].forEach(function(ms){setTimeout(function(){var d=dlg(); if(d&&rec.y)d.scrollTop=rec.y;},ms);});
+        return;
+      }
+    }catch(e){}
+    if(tries>60){ clearInterval(iv); clear(); if(window.fsRevealSite)window.fsRevealSite(); }
+  },250);
 })();
 </script>
 <script id="fs-yt-one-tap">
