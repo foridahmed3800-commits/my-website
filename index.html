@@ -3839,7 +3839,7 @@ If you've scanned an image in the Digital Forensics Lab below, real file data wi
 </footer>
 
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script>
 /* ================= BLOG SYSTEM =================
    Add posts here. `video` can be a local .mp4 URL or a hosted video URL.
@@ -4199,20 +4199,31 @@ const blogs = [{
 // ---- Supabase (shared likes / dislikes / saves / comments) ----
 const SUPABASE_URL='https://gzwbckukypeqkfvttbfn.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_FaYdMrrPX6MSsldYbDxuUQ_wPJ4AQe3';
-const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+// Safe storage: private mode / in-app browser-e localStorage error dileo script thambe na
+const safeLS={
+  get:k=>{try{return localStorage.getItem(k);}catch(_){return null;}},
+  set:(k,v)=>{try{localStorage.setItem(k,v);}catch(_){}}
+};
+// Supabase CDN load na hole (slow net / block) site-er baki code bhenge jabe na
+let sb;
+try{ sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY); }
+catch(_){
+  const offline=()=>{const o={};['select','eq','in','order','insert','delete','update','upsert'].forEach(m=>o[m]=()=>o);o.then=(res,rej)=>Promise.resolve({data:null,error:{message:'offline'}}).then(res,rej);return o;};
+  sb={from:()=>offline()};
+}
 
 // Anonymous per-browser id, just so we know which reaction/save belongs to
 // *this* visitor. It is not an account/login — it only controls button
 // highlighting, not who can react.
 const ANON_KEY='fs_anon_id_v1';
-let anonId=localStorage.getItem(ANON_KEY);
-if(!anonId){anonId=(crypto.randomUUID?crypto.randomUUID():'anon-'+Date.now()+'-'+Math.random().toString(36).slice(2));localStorage.setItem(ANON_KEY,anonId);}
+let anonId=safeLS.get(ANON_KEY);
+if(!anonId){anonId=(crypto.randomUUID?crypto.randomUUID():'anon-'+Date.now()+'-'+Math.random().toString(36).slice(2));safeLS.set(ANON_KEY,anonId);}
 
 // Shares/copies stay local-only (not requested to be shared across visitors).
 const LOCAL_KEY='fs_blog_local_v1';
-let localState=JSON.parse(localStorage.getItem(LOCAL_KEY)||'{}');
+let localState={};try{localState=JSON.parse(safeLS.get(LOCAL_KEY)||'{}')||{};}catch(_){localState={};}
 const getLocal=id=>localState[id] || (localState[id]={shares:0,copies:0});
-const saveLocal=()=>localStorage.setItem(LOCAL_KEY,JSON.stringify(localState));
+const saveLocal=()=>safeLS.set(LOCAL_KEY,JSON.stringify(localState));
 
 let activeBlogId=null;
 let blogState={};
@@ -4793,11 +4804,11 @@ function applyTheme(mode){
     btn.title=light?'Switch to dark theme':'Switch to light theme';
   });
 }
-let savedTheme=localStorage.getItem(THEME_KEY)||'dark';
+let savedTheme=safeLS.get(THEME_KEY)||'dark';
 applyTheme(savedTheme);
 function toggleSiteTheme(){
   savedTheme=(document.body.classList.contains('light-theme'))?'dark':'light';
-  localStorage.setItem(THEME_KEY,savedTheme);
+  safeLS.set(THEME_KEY,savedTheme);
   applyTheme(savedTheme);
 }
 document.getElementById('themeToggle')?.addEventListener('click',toggleSiteTheme);
@@ -5226,7 +5237,7 @@ window.addEventListener('resize',()=>{if(window.innerWidth>860 && !document.docu
   const chips=document.querySelectorAll('.fs-live-term-chips button');
   if(!out||!input)return;
 
-  function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+  function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function println(html){ const d=document.createElement('div'); d.innerHTML=html; out.querySelector('code').appendChild(d); out.scrollTop=out.scrollHeight; }
   function prompt(cmd){ println('<span class="ok">forensics@kali</span>:~$ <span class="typed">'+esc(cmd)+'</span>'); }
 
