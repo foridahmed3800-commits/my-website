@@ -4503,7 +4503,9 @@ function ytId(url){
 }
 function ytEmbedSrc(id){
   const origin=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}`;
+  const inApp=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|; wv\)/i.test(navigator.userAgent||'');
+  // In-app browser (FB Lite/Messenger): muted autoplay allowed, then unmute after the tap
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${inApp?'&mute=1&fs=0':''}${origin}`;
 }
 
 
@@ -4604,8 +4606,13 @@ document.addEventListener('click',e=>{
   f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
   f.allowFullscreen=true;
   f.addEventListener('load',function(){
-    var send=function(){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');}catch(_){}};
+    var cmd=function(fn){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:[]}),'*');}catch(_){}};
+    var send=function(){cmd('playVideo');};
+    var unm=function(){cmd('unMute');};
     send(); setTimeout(send,400); setTimeout(send,1200);
+    if(/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|; wv\)/i.test(navigator.userAgent||'')){
+      [600,1200,2000,3000].forEach(function(t){setTimeout(function(){unm();send();},t);});
+    }
   });
   b.replaceWith(f);
   if(window.__setCurrentMedia) window.__setCurrentMedia(f);
@@ -6933,7 +6940,7 @@ body.light-theme .comment-item p{color:#5b6b80!important}
    '.fs-pf iframe,.fs-pf video,.fs-pf img{width:100%!important;height:100%!important;object-fit:contain!important;border-radius:0!important}'+
    '.fs-pf-btn{position:absolute;top:10px;right:10px;z-index:6;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.65);color:#fff;border-radius:999px;padding:7px 12px;font:800 12px Inter,Arial,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}'+
    '.fs-pf .fs-pf-btn{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:2147483300}'+
-   'html.fs-pf-on,html.fs-pf-on body{overflow:hidden!important}';
+   'html.fs-pf-on,html.fs-pf-on body{overflow:hidden!important}.fs-pf-btn{display:none!important}';
   document.head.appendChild(st);
   var box=document.getElementById('blogDialogMedia'), modal=document.getElementById('blogModal'), btn=null;
   function off(){ if(!box)return; box.classList.remove('fs-pf'); document.documentElement.classList.remove('fs-pf-on'); if(btn)btn.textContent='\u26F6 Full screen'; }
@@ -6955,6 +6962,7 @@ body.light-theme .comment-item p{color:#5b6b80!important}
     });
   }
   function ensureBtn(){
+    return; /* Full screen button removed */
     if(!box||!box.firstElementChild||(btn&&btn.parentNode===box))return;
     if(!box.querySelector('iframe,video'))return;
     if(!btn){ btn=document.createElement('button'); btn.type='button'; btn.className='fs-pf-btn'; btn.textContent='\u26F6 Full screen'; btn.addEventListener('click',toggle); }
@@ -6977,6 +6985,7 @@ body.light-theme .comment-item p{color:#5b6b80!important}
   var ua=navigator.userAgent||'';
   var ia=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|; wv\)/i.test(ua)||(/Android/i.test(ua)&&/Version\/\d/.test(ua))||/[?&]fsbar=1/.test(location.search);
   if(!ia) return;
+  return; /* pre-load bondho: facade-e 1 tap-ei player load + play hobe (niche click handler) */
   var org=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
   function upgrade(b){
     if(!b.isConnected||!b.dataset||!b.dataset.yt)return;
