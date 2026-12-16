@@ -92,7 +92,8 @@ html.fs-sharing #blogModal.open{visibility:visible!important}
 </script>
 <style id="fs-phone-desktop-css">
 /* only active in phone + "Desktop site" mode */
-html.fs-pd, html.fs-pd body{overflow-x:hidden !important; max-width:100% !important;}
+html.fs-pd{overflow-x:hidden !important; max-width:100% !important;}
+html.fs-pd body{max-width:100% !important;}
 html.fs-pd-wait body{visibility:hidden !important;}
 html.fs-pd img, html.fs-pd video, html.fs-pd canvas, html.fs-pd iframe{max-width:100%;}
 </style>
@@ -6830,8 +6831,8 @@ body.light-theme .comment-item p{color:#5b6b80!important}
 </script>
 <style id="fs-inapp-css">
 /* FB Lite / Messenger in-app browser width + landscape fix */
-html.fs-inapp,html.fs-inapp body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html.fs-inapp body{width:100%;min-width:0}
+html.fs-inapp{max-width:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html.fs-inapp body{max-width:100%;min-width:0}
 html.fs-inapp img,html.fs-inapp video,html.fs-inapp canvas,html.fs-inapp iframe,html.fs-inapp table{max-width:100%}
 /* landscape (short screen): floating widgets content-er upor bashe na */
 html.fs-inapp-land #cmhud,
