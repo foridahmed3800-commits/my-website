@@ -12,36 +12,10 @@ html.fs-sharing #blogModal.open{visibility:visible!important}
 /* Shared post link: homepage shuru theke lukano thake (flash hoy na), shudhu post dekhay.
    Post bondho korle (ba post na pele) homepage dekha jay. */
 (function(){
-  /* open-post record: localStorage + sessionStorage + window.name + cookie (jekono ekta thakleii cholbe) */
-  window.__fsOpenRec=function(){
-    var best=null;
-    function tp(j){try{var r=JSON.parse(j);if(r&&r.id&&(!best||r.t>best.t))best=r;}catch(e){}}
-    try{tp(localStorage.getItem('fsOpenPost'));}catch(e){}
-    try{tp(sessionStorage.getItem('fsOpenPost'));}catch(e){}
-    try{var m=(window.name||'').match(/fsOpenPost=(\{[^;]*\})/);if(m)tp(m[1]);}catch(e){}
-    try{var c=document.cookie.match(/(?:^|; )fsOpenPost=([^;]*)/);if(c)tp(decodeURIComponent(c[1]));}catch(e){}
-    return best;
-  };
-  window.__fsSaveRec=function(r){
-    var j=JSON.stringify(r);
-    try{localStorage.setItem('fsOpenPost',j);}catch(e){}
-    try{sessionStorage.setItem('fsOpenPost',j);}catch(e){}
-    try{window.name=(window.name||'').replace(/fsOpenPost=\{[^;]*\};?/,'')+'fsOpenPost='+j+';';}catch(e){}
-    try{document.cookie='fsOpenPost='+encodeURIComponent(j)+'; max-age=600; path=/; SameSite=Lax';}catch(e){}
-  };
-  window.__fsClearRec=function(){
-    try{localStorage.removeItem('fsOpenPost');}catch(e){}
-    try{sessionStorage.removeItem('fsOpenPost');}catch(e){}
-    try{window.name=(window.name||'').replace(/fsOpenPost=\{[^;]*\};?/,'');}catch(e){}
-    try{document.cookie='fsOpenPost=; max-age=0; path=/';}catch(e){}
-  };
-})();
-(function(){
   var d=document.documentElement;
   function has(){
     try{
       if(/^#\/?(?:blog|post|p)[-\/=]?\d+\/?$/i.test(location.hash))return true;
-      try{var r=window.__fsOpenRec(); if(r&&r.id&&Date.now()-r.t<300000)return true;}catch(e){}
       var q=new URLSearchParams(location.search);
       var k=['blog','post','p','id','b'];
       for(var i=0;i<k.length;i++){var v=q.get(k[i]); if(v&&/^\d+$/.test(v))return true;}
@@ -4503,9 +4477,7 @@ function ytId(url){
 }
 function ytEmbedSrc(id){
   const origin=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
-  const inApp=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|; wv\)/i.test(navigator.userAgent||'');
-  // In-app browser (FB Lite/Messenger): muted autoplay allowed, then unmute after the tap
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${inApp?'&mute=1&fs=0':''}${origin}`;
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}`;
 }
 
 
@@ -4606,13 +4578,8 @@ document.addEventListener('click',e=>{
   f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
   f.allowFullscreen=true;
   f.addEventListener('load',function(){
-    var cmd=function(fn){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:[]}),'*');}catch(_){}};
-    var send=function(){cmd('playVideo');};
-    var unm=function(){cmd('unMute');};
+    var send=function(){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');}catch(_){}};
     send(); setTimeout(send,400); setTimeout(send,1200);
-    if(/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|; wv\)/i.test(navigator.userAgent||'')){
-      [600,1200,2000,3000].forEach(function(t){setTimeout(function(){unm();send();},t);});
-    }
   });
   b.replaceWith(f);
   if(window.__setCurrentMedia) window.__setCurrentMedia(f);
@@ -6833,13 +6800,14 @@ body.light-theme .comment-item p{color:#5b6b80!important}
 })();
 </script>
 <script id="fs-inapp-browser-help">
-/* Facebook / Lite / Messenger / Instagram in-app browser: zoom-fullscreen-e page reload hoy.
-   1) scroll position mone rakhe, reload hole ager jaygay fire ase
-   2) "Chrome-e kholo" bar dekhay (Chrome-e reload problem hoy na) */
+/* Facebook Lite / Messenger / Instagram in-app browser fix:
+   1) fullscreen/zoom theke ferar por scroll position ager jaygay thake
+   2) width/orientation change hole layout sync kore (kono bar/message nai) */
 (function(){
   var ua=navigator.userAgent||'';
   var inApp=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\//i.test(ua);
-  var K='fsScrollY', t;
+  var d=document.documentElement, K='fsScrollY', t;
+  if(inApp) d.classList.add('fs-inapp');
   try{
     addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(function(){try{sessionStorage.setItem(K,String(scrollY));}catch(e){}},150);},{passive:true});
     addEventListener('load',function(){
@@ -6848,204 +6816,35 @@ body.light-theme .comment-item p{color:#5b6b80!important}
       if(y>0&&(nav.type==='reload'||nav.type==='back_forward'||inApp)) setTimeout(function(){scrollTo(0,y);},600);
     });
   }catch(e){}
-  var wv=/; wv\)/.test(ua)||(/Android/i.test(ua)&&/Version\/\d/.test(ua)), force=/[?&]fsbar=1/.test(location.search);
-  if(!(inApp||wv||force)) return;
-  /* Notification ekhon shudhu tokhon ashe jokhon blog-er image/crop (zoom) click kora hoy, 5 second er jonno */
-  var bar=null, timer=null;
-  function hideBar(){ clearTimeout(timer); if(bar){ bar.remove(); bar=null; } }
-  function showBar(){
-    hideBar();
-    var b=document.createElement('div');
-    b.id='fsInAppBar';
-    b.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:2147483600;background:#0c1712;color:#eafff1;border:1px solid #00f56b;border-radius:14px;padding:10px 12px;font:600 12px/1.4 Inter,Arial,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.4)';
-    b.innerHTML='<span style="flex:1">Zoom/video fullscreen-e page refresh hole browser-e kholo.</span>'+
-      '<button type="button" id="fsOpenChrome" style="background:#00f56b;color:#00130a;border:0;border-radius:999px;padding:8px 12px;font-weight:800">Browser-e kholo</button>'+
-      '<button type="button" id="fsCloseBar" aria-label="Close" style="background:none;border:0;color:#9fb3a8;font-size:20px">\u00d7</button>';
-    document.body.appendChild(b); bar=b;
-    b.querySelector('#fsCloseBar').onclick=hideBar;
-    b.querySelector('#fsOpenChrome').onclick=function(){
-      var cur=location.href;
-      if(/Android/i.test(ua)){
-        try{var u=new URL(cur);location.href='intent://'+u.host+u.pathname+u.search+u.hash+'#Intent;scheme=https;S.browser_fallback_url='+encodeURIComponent(cur)+';end';return;}catch(e){}
-      }
-      window.open(cur,'_blank');
-    };
-    timer=setTimeout(hideBar,5000);
-  }
-  document.addEventListener('click',function(e){
-    var t=e.target;
-    if(!t||t.tagName!=='IMG')return;
-    if(!(t.closest('#blogGrid .blog-media')||t.closest('#blogDialogMedia')))return;
-    showBar();
-  },true);
-  // zoom viewer (#fsLb) jekhanei khule, notification dekhao
-  try{
-    var lb=document.getElementById('fsLb');
-    if(lb) new MutationObserver(function(){ if(lb.classList.contains('open')) showBar(); else hideBar(); }).observe(lb,{attributes:true,attributeFilter:['class']});
-  }catch(e){}
-})();
-</script>
-<script id="fs-restore-post">
-/* FB Lite / Messenger-er browser fullscreen/zoom/rotate korle page reload kore home-e niye jay.
-   Tai khola blog post-er id + scroll position save rakhi, reload hole auto abar oi post khule dei. */
-(function(){
-  var MAXAGE=5*60*1000, modal=document.getElementById('blogModal');
-  if(!modal||!window.__fsOpenRec) return;
-  function dlg(){return document.querySelector('#blogModal .blog-dialog');}
-  function save(){
-    try{
-      if(typeof activeBlogId==='undefined'||activeBlogId===null||!modal.classList.contains('open'))return;
-      var d=dlg();
-      window.__fsSaveRec({id:activeBlogId,t:Date.now(),y:d?d.scrollTop:0});
-    }catch(e){}
-  }
-  var hb=null;
+  if(!inApp) return;
   function sync(){
-    if(modal.classList.contains('open')){ save(); if(!hb)hb=setInterval(save,1000); }
-    else { window.__fsClearRec(); if(hb){clearInterval(hb);hb=null;} }
+    var w=document.documentElement.clientWidth||innerWidth;
+    d.style.setProperty('--app-vw',w+'px');
+    d.classList.toggle('fs-inapp-land', innerWidth>innerHeight && innerHeight<560);
   }
-  new MutationObserver(sync).observe(modal,{attributes:true,attributeFilter:['class']});
-  ['visibilitychange','pagehide','resize','orientationchange','fullscreenchange','webkitfullscreenchange','freeze'].forEach(function(ev){
-    (ev==='visibilitychange'||ev.indexOf('fullscreen')>-1?document:window).addEventListener(ev,save,true);
-  });
-  document.addEventListener('scroll',function(e){ if(e.target&&e.target.classList&&e.target.classList.contains('blog-dialog'))save(); },true);
-
-  var rec=window.__fsOpenRec();
-  if(!rec||Date.now()-rec.t>MAXAGE){ window.__fsClearRec(); return; }
-  var tries=0, iv=setInterval(function(){
-    tries++;
-    try{
-      if(typeof activeBlogId!=='undefined'&&activeBlogId===rec.id&&modal.classList.contains('open')){ clearInterval(iv); return; }
-      if(typeof blogs!=='undefined'&&blogs.some(function(b){return b.id===rec.id;})){
-        clearInterval(iv);
-        if(activeBlogId!==rec.id) window.openBlog(rec.id);
-        [300,900,2000].forEach(function(ms){setTimeout(function(){var d=dlg(); if(d&&rec.y)d.scrollTop=rec.y;},ms);});
-        return;
-      }
-    }catch(e){}
-    if(tries>80){ clearInterval(iv); window.__fsClearRec(); if(window.fsRevealSite)window.fsRevealSite(); }
-  },250);
+  sync();
+  addEventListener('resize',function(){clearTimeout(sync._t);sync._t=setTimeout(sync,120);});
+  addEventListener('orientationchange',function(){setTimeout(sync,350);});
+  addEventListener('load',sync);
 })();
 </script>
-<script id="fs-pseudo-fullscreen">
-/* FB Lite / Messenger / in-app browser: real (native) fullscreen/rotate korle WebView page reload kore.
-   Tai ekhane native fullscreen bondho kore, nijer "full screen" (page-er bhitore, reload chhara) dilam. */
-(function(){
-  var ua=navigator.userAgent||'';
-  var ia=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|; wv\)/i.test(ua)||(/Android/i.test(ua)&&/Version\/\d/.test(ua))||/[?&]fsbar=1/.test(location.search);
-  if(!ia) return;
-  var st=document.createElement('style');
-  st.textContent=
-   '.fs-pf{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;z-index:2147483200!important;background:#000!important;margin:0!important;border-radius:0!important;aspect-ratio:auto!important;overflow:hidden!important}'+
-   '.fs-pf iframe,.fs-pf video,.fs-pf img{width:100%!important;height:100%!important;object-fit:contain!important;border-radius:0!important}'+
-   '.fs-pf-btn{position:absolute;top:10px;right:10px;z-index:6;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.65);color:#fff;border-radius:999px;padding:7px 12px;font:800 12px Inter,Arial,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}'+
-   '.fs-pf .fs-pf-btn{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:2147483300}'+
-   'html.fs-pf-on,html.fs-pf-on body{overflow:hidden!important}.fs-pf-btn{display:none!important}';
-  document.head.appendChild(st);
-  var box=document.getElementById('blogDialogMedia'), modal=document.getElementById('blogModal'), btn=null;
-  function off(){ if(!box)return; box.classList.remove('fs-pf'); document.documentElement.classList.remove('fs-pf-on'); if(btn)btn.textContent='\u26F6 Full screen'; }
-  function toggle(e){
-    e.preventDefault(); e.stopPropagation();
-    if(box.classList.contains('fs-pf')) off();
-    else{ box.classList.add('fs-pf'); document.documentElement.classList.add('fs-pf-on'); btn.textContent='\u2715 Close'; }
-  }
-  function strip(root){
-    if(!root||root.nodeType!==1)return;
-    var list=[]; if(/^(IFRAME|VIDEO)$/.test(root.tagName))list.push(root);
-    if(root.querySelectorAll)root.querySelectorAll('iframe,video').forEach(function(x){list.push(x);});
-    list.forEach(function(el){
-      if(!el.closest||!el.closest('#blogDialogMedia,.blog-media'))return;
-      if(el.tagName==='IFRAME'){
-        el.removeAttribute('allowfullscreen');
-        var a=el.getAttribute('allow'); if(a&&/fullscreen/.test(a))el.setAttribute('allow',a.replace(/;?\s*fullscreen/g,''));
-      }else{ el.setAttribute('controlslist','nofullscreen'); el.setAttribute('disablepictureinpicture',''); }
-    });
-  }
-  function ensureBtn(){
-    return; /* Full screen button removed */
-    if(!box||!box.firstElementChild||(btn&&btn.parentNode===box))return;
-    if(!box.querySelector('iframe,video'))return;
-    if(!btn){ btn=document.createElement('button'); btn.type='button'; btn.className='fs-pf-btn'; btn.textContent='\u26F6 Full screen'; btn.addEventListener('click',toggle); }
-    box.appendChild(btn);
-  }
-  new MutationObserver(function(ms){
-    ms.forEach(function(m){ m.addedNodes.forEach(strip); });
-    ensureBtn();
-  }).observe(document.documentElement,{childList:true,subtree:true});
-  strip(document.documentElement); ensureBtn();
-  if(modal) new MutationObserver(function(){ if(!modal.classList.contains('open'))off(); }).observe(modal,{attributes:true,attributeFilter:['class']});
-  document.addEventListener('keydown',function(e){ if(e.key==='Escape')off(); });
-})();
-</script>
-<script id="fs-yt-one-tap">
-/* Messenger / Facebook / FB Lite in-app browser: autoplay block thake, tai thumbnail-e tap korle
-   player load hoye abar play-te 2nd tap lagto. Ekhane real YouTube player age theke load kore rakhi,
-   jate prothom tap-i sorasori YouTube-er play button-e pore (1 tap = play). */
-(function(){
-  var ua=navigator.userAgent||'';
-  var ia=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|; wv\)/i.test(ua)||(/Android/i.test(ua)&&/Version\/\d/.test(ua))||/[?&]fsbar=1/.test(location.search);
-  if(!ia) return;
-  return; /* pre-load bondho: facade-e 1 tap-ei player load + play hobe (niche click handler) */
-  var org=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
-  function upgrade(b){
-    if(!b.isConnected||!b.dataset||!b.dataset.yt)return;
-    var f=document.createElement('iframe');
-    f.src='https://www.youtube-nocookie.com/embed/'+b.dataset.yt+'?rel=0&playsinline=1&modestbranding=1&fs=0&enablejsapi=1'+org;
-    f.title=b.getAttribute('aria-label')||'YouTube video';
-    f.allow='autoplay; encrypted-media; picture-in-picture';
-    b.replaceWith(f);
-  }
-  var io=('IntersectionObserver' in window)?new IntersectionObserver(function(es){
-    es.forEach(function(en){ if(en.isIntersecting){ io.unobserve(en.target); upgrade(en.target); } });
-  },{rootMargin:'400px'}):null;
-  function queue(b){ if(b.__fsq)return; b.__fsq=1; if(io)io.observe(b); else upgrade(b); }
-  function scan(root){
-    if(root.matches&&root.matches('.yt-facade'))queue(root);
-    if(root.querySelectorAll)root.querySelectorAll('.yt-facade').forEach(queue);
-  }
-  scan(document);
-  new MutationObserver(function(ms){
-    ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1)scan(n); }); });
-  }).observe(document.documentElement,{childList:true,subtree:true});
-})();
-</script>
-<style id="fs-blog-close-fixed">
-/* Blog post scroll korleo close (X) button screen-e fixed thakbe */
-#blogModal .blog-close{
-  position:fixed!important;
-  top:calc(var(--fs-hdr,72px) + 12px)!important;
-  right:20px!important;
-  left:auto!important;
-  bottom:auto!important;
-  margin:0!important;
-  width:44px!important;height:44px!important;
-  display:flex!important;align-items:center;justify-content:center;
-  z-index:9995!important;
-  transform:none;
-}
-@media (min-width:861px){
-  #blogModal .blog-close{right:calc(50vw - min(450px, 50vw - 24px) + 14px)!important}
-}
-#blogModalDate,#blogModalTitle{padding-right:56px}
-</style>
-<style id="fs-landscape-burger">
-/* Android/phone/tablet: rotate (landscape) korleo 3-line menu (burger) thakbe.
-   Touch device, ba choto height-er landscape screen, ba <=1100px => mobile header */
-@media (max-width:1100px), (hover:none) and (pointer:coarse), (orientation:landscape) and (max-height:620px){
-  header.qq-header .qq-nav,
-  header.qq-header .qq-nav-actions{display:none!important}
-  header.qq-header .qq-search-m{display:grid!important;margin-left:auto;margin-right:10px;flex:none}
-  header.qq-header .burger{display:flex!important;flex-direction:column;position:relative;z-index:61;width:42px;height:42px;align-items:center;justify-content:center;gap:5px;border-radius:12px;flex:none}
-  header.qq-header .burger span{width:22px;height:2px;border-radius:2px;background:#fff;display:block;transition:transform .22s ease,opacity .18s ease}
-  header.qq-header .burger.is-open span:nth-child(1){transform:translateY(7px) rotate(45deg)}
-  header.qq-header .burger.is-open span:nth-child(2){opacity:0}
-  header.qq-header .burger.is-open span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
-  .mobile-menu{display:block;position:fixed;inset:var(--fs-header-h,72px) 0 0;z-index:99990;background:rgba(16,26,46,.42);backdrop-filter:blur(5px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility .22s ease;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-  .mobile-menu.open{opacity:1;visibility:visible;pointer-events:auto}
-  .mobile-menu-inner{padding:10px 28px 22px;transform:translateY(-10px);transition:transform .22s ease;min-height:min-content}
-  .mobile-menu.open .mobile-menu-inner{transform:translateY(0)}
-  .mobile-menu-inner a{display:flex;align-items:center;justify-content:space-between;padding:16px 4px;font-size:15px;font-weight:600}
-  body.menu-open{overflow:hidden}
+<style id="fs-inapp-css">
+/* FB Lite / Messenger in-app browser width + landscape fix */
+html.fs-inapp,html.fs-inapp body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html.fs-inapp body{width:100%;min-width:0}
+html.fs-inapp img,html.fs-inapp video,html.fs-inapp canvas,html.fs-inapp iframe,html.fs-inapp table{max-width:100%}
+/* landscape (short screen): floating widgets content-er upor bashe na */
+html.fs-inapp-land #cmhud,
+html.fs-inapp-land .fs-command-dock{display:none !important}
+html.fs-inapp-land .whatsapp-float{width:44px;height:44px;right:12px;bottom:12px}
+html.fs-inapp-land .whatsapp-float svg{width:22px;height:22px}
+html.fs-inapp-land .whatsapp-label{display:none}
+html.fs-inapp-land .hero{padding-top:56px;padding-bottom:40px}
+@media (max-height:560px) and (orientation:landscape) and (pointer:coarse){
+  #cmhud,.fs-command-dock{display:none !important}
+  .whatsapp-float{width:44px;height:44px;right:12px;bottom:12px}
+  .whatsapp-float svg{width:22px;height:22px}
+  .whatsapp-label{display:none}
 }
 </style>
 </body>
