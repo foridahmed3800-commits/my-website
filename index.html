@@ -4563,7 +4563,12 @@ function mediaHTML(post,modal=false){
   if(post.video){
     const id=ytId(post.video);
     let player;
-    if(id){
+    if(id && document.documentElement.classList.contains('fs-inapp')){
+      // FB Lite / Messenger / Instagram: in-app browser autoplay block kore, tai thumbnail-click + abar player-click (2 click) hoto.
+      // Ekhane sorasori real YouTube player dekhai: user-er 1 tap-i YouTube-er play button-e pore, video chole.
+      const origin=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
+      player=`<iframe src="https://www.youtube.com/embed/${esc(id)}?rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}" title="${esc(post.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`;
+    } else if(id){
       // Fast path: YouTube iframe is heavy (~1MB each). Cards show a lightweight
       // thumbnail + play button; the real player loads only on click.
       // In the modal (single video) the player loads straight away.
