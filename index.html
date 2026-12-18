@@ -3138,7 +3138,20 @@ img, video, iframe, canvas, svg {
         <h2>Ideas, stories & practical notes</h2>
       </div>
     </div>
+    <div id="fsBlogTools" class="fs-bt">
+      <div class="fs-bt-search">
+        <span class="ic" aria-hidden="true">🔍</span>
+        <input id="fsBlogSearch" type="search" placeholder="ব্লগ খুঁজুন… (শিরোনাম, লেখা, ক্যাটাগরি)" autocomplete="off" spellcheck="false" aria-label="ব্লগ সার্চ">
+        <button id="fsBlogClear" type="button" class="fs-bt-clear" aria-label="সার্চ মুছুন">×</button>
+      </div>
+      <div id="fsBlogTags" class="fs-bt-tags" role="group" aria-label="ক্যাটাগরি"></div>
+      <div id="fsBlogCount" class="fs-bt-count" aria-live="polite"></div>
+    </div>
     <div id="blogGrid" class="blog-grid"></div>
+    <div id="fsBlogEmpty" class="fs-empty" hidden>
+      <div>😕 কোনো পোস্ট পাওয়া যায়নি</div>
+      <button id="fsBlogReset" type="button">ফিল্টার মুছুন</button>
+    </div>
   </div>
 </section>
 
@@ -4261,7 +4274,7 @@ const icon={
    locally so the app still shows posts offline. */
 const BLOGS_CACHE_KEY='fs_blog_posts_cache_v1';
 const BASE_POST_IDS=new Set(blogs.map(b=>b.id));
-function normPost(p){return {id:Number(p.id),date:p.date||'',title:p.title||'',video:p.video||'',image:p.image||'',images:Array.isArray(p.images)?p.images:undefined,link:p.link||'',body:p.body||''};}
+function normPost(p){return {id:Number(p.id),date:p.date||'',title:p.title||'',video:p.video||'',image:p.image||'',category:p.category||'',images:Array.isArray(p.images)?p.images:undefined,link:p.link||'',body:p.body||''};}
 function mergePosts(list){
   list.forEach(p=>{
     const post=normPost(p); if(!Number.isFinite(post.id))return;
@@ -7067,5 +7080,297 @@ body.light-theme #blogGrid .fs-excerpt-toggle{color:#1457d9}
   prep();
 })();
 </script>
+<style id="fs-blog-plus-css">
+/* ===== Blog Plus: search + category tags + view counter + lightbox gallery/fullscreen ===== */
+.fs-bt{margin:-8px 0 28px;display:flex;flex-direction:column;gap:14px;scroll-margin-top:calc(var(--fs-header-h,70px) + 14px)}
+.fs-bt [hidden],.fs-empty[hidden]{display:none!important}
+.fs-bt-search{position:relative;display:flex;align-items:center}
+.fs-bt-search .ic{position:absolute;left:16px;font-size:16px;opacity:.75;pointer-events:none}
+.fs-bt-search input{width:100%;box-sizing:border-box;padding:14px 48px 14px 46px;border-radius:14px;border:1px solid rgba(0,245,107,.30);background:rgba(3,16,11,.88);color:#eafff5;font:500 15.5px/1.25 inherit;font-family:inherit;outline:0;-webkit-appearance:none;appearance:none}
+.fs-bt-search input::placeholder{color:rgba(223,255,234,.45)}
+.fs-bt-search input:focus{border-color:#00f56b;box-shadow:0 0 0 3px rgba(0,245,107,.16)}
+.fs-bt-search input::-webkit-search-cancel-button,.fs-bt-search input::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.fs-bt-clear{position:absolute;right:9px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:inherit;color:#eafff5;font-size:18px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center}
+.fs-bt-tags{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 1px 4px}
+.fs-bt-tags::-webkit-scrollbar{display:none}
+@media(min-width:760px){.fs-bt-tags{flex-wrap:wrap;overflow:visible}}
+.fs-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid rgba(0,245,107,.30);background:rgba(0,245,107,.07);color:#bfffd6;border-radius:999px;padding:9px 15px;font:700 13px/1 inherit;font-family:inherit;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.fs-chip em{font-style:normal;font-weight:600;font-size:12px;opacity:.7}
+.fs-chip:hover{border-color:#00f56b}
+.fs-chip.on{background:#00f56b;border-color:#00f56b;color:#03100b}
+.fs-bt-count{font-size:13px;color:#9eb4aa}
+.fs-empty{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:40px 16px;border:1px dashed rgba(0,245,107,.3);border-radius:18px;color:#9eb4aa}
+.fs-empty button{border:1px solid rgba(0,245,107,.4);background:rgba(0,245,107,.1);color:#bfffd6;border-radius:999px;padding:9px 18px;font:700 13px/1 inherit;font-family:inherit;cursor:pointer}
+#blogGrid .blog-card.fs-hide{display:none!important}
+/* card: date + views row, tags under the title */
+.fs-topline{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fs-views{font-family:'Space Mono',monospace;font-size:11.5px;letter-spacing:.02em;color:#9eb4aa;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fs-views-m{margin-left:12px;color:#64748b}
+.fs-ptags{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.fs-ptag{border:1px solid rgba(0,245,107,.28);background:rgba(0,245,107,.09);color:#7dffb0;border-radius:999px;padding:4px 10px;font:700 11.5px/1.2 inherit;font-family:inherit;cursor:pointer}
+.fs-ptag:hover{border-color:#00f56b}
+.fs-ptags-m{margin:0 0 14px}
+.fs-ptags-m .fs-ptag{border-color:rgba(20,87,217,.25);background:rgba(20,87,217,.07);color:#1457d9}
+body.light-theme .fs-bt-search input{background:#f7f9fc;color:#10233d;border-color:rgba(16,35,61,.16)}
+body.light-theme .fs-bt-search input::placeholder{color:rgba(16,35,61,.45)}
+body.light-theme .fs-bt-search input:focus{border-color:#1457d9;box-shadow:0 0 0 3px rgba(20,87,217,.14)}
+body.light-theme .fs-bt-clear{background:rgba(16,35,61,.08);color:#10233d}
+body.light-theme .fs-chip{border-color:rgba(20,87,217,.25);background:rgba(20,87,217,.06);color:#1457d9}
+body.light-theme .fs-chip:hover{border-color:#1457d9}
+body.light-theme .fs-chip.on{background:#1457d9;border-color:#1457d9;color:#fff}
+body.light-theme .fs-bt-count,body.light-theme .fs-views,body.light-theme .fs-empty{color:#64748b}
+body.light-theme .fs-empty{border-color:rgba(16,35,61,.18)}
+body.light-theme .fs-empty button{border-color:rgba(20,87,217,.3);background:rgba(20,87,217,.07);color:#1457d9}
+body.light-theme .fs-ptag{border-color:rgba(20,87,217,.25);background:rgba(20,87,217,.07);color:#1457d9}
+/* lightbox extras (existing #fsLb): prev/next, counter, real fullscreen */
+.fsLbNav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:48px;height:68px;border:0;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font:400 38px/1 system-ui,sans-serif;cursor:pointer;display:none;align-items:center;justify-content:center;padding:0}
+.fsLbNav:active{background:rgba(255,255,255,.3)}
+.fsLbNav.prev{left:12px}.fsLbNav.next{right:12px}
+#fsLb.multi .fsLbNav{display:flex}
+#fsLbCount{position:absolute;top:calc(22px + env(safe-area-inset-top,0px));left:16px;z-index:3;color:#fff;font:700 14px system-ui,sans-serif;background:rgba(30,30,30,.85);padding:6px 12px;border-radius:999px;display:none}
+#fsLb.multi #fsLbCount{display:block}
+#fsLbFs{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:64px;z-index:3;width:42px;height:42px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+#fsLbFs:active{background:rgba(255,255,255,.3)}
+#fsLbFs svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<script id="fs-blog-plus-js">
+/* ===== Blog Plus =====
+   1) Category tags  2) Blog search  3) View counter  4) Photo viewer: prev/next + swipe + fullscreen
+   Optional: ekta post-e nijer category dite chaile post object-e  category: "ইসলামিক, ভিডিও"  likho. */
+(function(){
+'use strict';
+if(typeof blogs==='undefined'||typeof renderBlogs!=='function'||!document.getElementById('blogGrid'))return;
+var $=function(id){return document.getElementById(id);};
+var grid=$('blogGrid');
+var norm=function(s){return String(s==null?'':s).normalize('NFC').replace(/[\u200c\u200d]/g,'').toLowerCase();};
+var fmt=function(n){return n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'K':String(n);};
+
+/* ---------- 1) CATEGORY TAGS ---------- */
+var TOPICS=[
+  {id:'islamic',label:'ইসলামিক',icon:'🕌',re:/ইসলাম|কুরআন|কোরআন|আল্লাহ|হাদিস|হাদীস|সহীহ|সালাত|নামাজ|রাসূল|মুমিন|মক্কা|মদিনা|কাবা|দোয়া|ঈমান|জান্নাত|জাহান্নাম|তাসাউফ|আত্মশুদ্ধি|রিজিক|কাফন|সিরাত|আযান|islam|quran|hadith|allah|makkah|naik|zakir|azan|hasbi/i},
+  {id:'cyber',label:'সাইবার ও টেক',icon:'🛡️',re:/সাইবার|সিকিউরিটি|হ্যাক|ফরেনসিক|ম্যালওয়্যার|ফিশিং|স্নোডেন|নজরদারি|প্রাইভেসি|ডিজিটাল|সোশ্যাল|স্ক্রল|cyber|security|hack|forensic|malware|phishing|snowden|nsa|privacy|osint|kali|social network|scroll/i}
+];
+var TYPES={video:{id:'t:video',label:'ভিডিও',icon:'🎬'},photo:{id:'t:photo',label:'ছবি',icon:'🖼️'},text:{id:'t:text',label:'লেখা',icon:'📝'}};
+function typeTag(p){
+  if(p.video)return TYPES.video;
+  try{if(imgList(p).length)return TYPES.photo;}catch(_){}
+  return TYPES.text;
+}
+function tagsOf(p){
+  var out=[],hay=norm((p.title||'')+' '+(p.body||''));
+  var ex=String(p.category||'').split(/[|,]/).map(function(s){return s.trim();}).filter(Boolean);
+  if(ex.length) ex.forEach(function(n){out.push({id:'c:'+norm(n),label:n,icon:'🏷️'});});
+  else TOPICS.forEach(function(r){if(r.re.test(hay))out.push(r);});
+  out.push(typeTag(p));
+  return out;
+}
+function tagBtn(t){return '<button type="button" class="fs-ptag" data-tag="'+esc(t.id)+'">'+t.icon+' '+esc(t.label)+'</button>';}
+
+/* ---------- 2) SEARCH + FILTER STATE ---------- */
+var q='',tag='all',chipSig='';
+function postById(id){for(var i=0;i<blogs.length;i++)if(blogs[i].id===id)return blogs[i];return null;}
+function cardId(c){return Number(String(c.id||'').replace('blog-card-',''));}
+function match(p){
+  if(tag!=='all'&&!tagsOf(p).some(function(t){return t.id===tag;}))return false;
+  if(!q)return true;
+  var hay=norm([p.title,p.body,p.date,tagsOf(p).map(function(t){return t.label;}).join(' ')].join(' '));
+  return q.split(/\s+/).every(function(w){return hay.indexOf(w)>-1;});
+}
+function buildChips(){
+  var counts={},defs={};
+  blogs.forEach(function(p){tagsOf(p).forEach(function(t){defs[t.id]=t;counts[t.id]=(counts[t.id]||0)+1;});});
+  if(tag!=='all'&&!defs[tag])tag='all';
+  var order=TOPICS.map(function(t){return t.id;}).concat(Object.keys(defs).filter(function(k){return k.indexOf('c:')===0;}),['t:video','t:photo','t:text']);
+  var html='<button type="button" class="fs-chip" data-tag="all">সব <em>'+blogs.length+'</em></button>';
+  order.forEach(function(id){var d=defs[id];if(d)html+='<button type="button" class="fs-chip" data-tag="'+esc(id)+'">'+d.icon+' '+esc(d.label)+' <em>'+counts[id]+'</em></button>';});
+  var box=$('fsBlogTags');
+  if(html!==chipSig){box.innerHTML=html;chipSig=html;}
+  box.querySelectorAll('.fs-chip').forEach(function(b){var on=b.dataset.tag===tag;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
+}
+function applyFilter(){
+  var shown=0,revealed=false;
+  grid.querySelectorAll('.blog-card').forEach(function(c){
+    var p=postById(cardId(c)),ok=p?match(p):true,was=c.classList.contains('fs-hide');
+    c.classList.toggle('fs-hide',!ok);
+    if(ok){shown++;if(was)revealed=true;}
+  });
+  var total=blogs.length,active=!!(q||tag!=='all');
+  $('fsBlogCount').textContent=active?(shown+' টি পোস্ট পাওয়া গেছে (মোট '+total+' টি)'):('মোট '+total+' টি পোস্ট');
+  $('fsBlogEmpty').hidden=!(active&&shown===0&&total>0);
+  $('fsBlogClear').style.display=q?'flex':'none';
+  /* "আরও দেখুন" button-er height re-measure (hidden card-e 0 mape) */
+  if(revealed)requestAnimationFrame(function(){try{window.dispatchEvent(new Event('resize'));}catch(_){}});
+}
+function setTag(id,toggle,scroll){
+  tag=(toggle&&tag===id&&id!=='all')?'all':id;
+  buildChips();applyFilter();
+  if(scroll){var t=$('fsBlogTools');if(t)t.scrollIntoView({behavior:'smooth',block:'start'});}
+}
+function resetFilters(){q='';tag='all';var i=$('fsBlogSearch');if(i)i.value='';buildChips();applyFilter();}
+
+/* ---------- 3) VIEW COUNTER ----------
+   Shared count: Supabase table blog_views + view blog_view_counts (SQL README-te deya ache).
+   Table na thakle automatic fallback: ei browser-er nijer gona (local). */
+var VK='fs_blog_viewed_v1',LK='fs_blog_views_local_v1',REVIEW_MS=12*3600*1000;
+var viewed={},localViews={},remoteViews=null;
+try{viewed=JSON.parse(safeLS.get(VK)||'{}')||{};}catch(_){}
+try{localViews=JSON.parse(safeLS.get(LK)||'{}')||{};}catch(_){}
+function viewsOf(id){return remoteViews?(remoteViews[id]||0):(localViews[id]||0);}
+function updateViewsUI(){
+  document.querySelectorAll('[data-fs-views]').forEach(function(el){
+    var n=viewsOf(Number(el.dataset.fsViews));
+    el.textContent='👁 '+fmt(n);
+    el.title=n+' বার দেখা হয়েছে'+(remoteViews?'':' (এই ডিভাইসে)');
+  });
+}
+async function loadViews(){
+  try{
+    var r=await sb.from('blog_view_counts').select('post_id,views');
+    if(r.error)throw r.error;
+    remoteViews={};(r.data||[]).forEach(function(x){remoteViews[Number(x.post_id)]=Number(x.views)||0;});
+  }catch(e){remoteViews=null;}
+  updateViewsUI();
+}
+async function countView(id){
+  var now=Date.now();
+  if(viewed[id]&&now-viewed[id]<REVIEW_MS)return;      /* ek-i visitor, ek-i post: 12 ghonta-e 1 bar */
+  viewed[id]=now;safeLS.set(VK,JSON.stringify(viewed));
+  localViews[id]=(localViews[id]||0)+1;safeLS.set(LK,JSON.stringify(localViews));
+  updateViewsUI();
+  try{
+    var r=await sb.from('blog_views').insert({post_id:id,anon_id:anonId});
+    if(r.error)throw r.error;
+    if(remoteViews)remoteViews[id]=(remoteViews[id]||0)+1;
+  }catch(e){/* table nai: local count-i dekhabe */}
+  updateViewsUI();
+}
+
+/* ---------- decorate cards / modal ---------- */
+function decorateCards(){
+  grid.querySelectorAll('.blog-card').forEach(function(c){
+    if(c.querySelector('.fs-views'))return;
+    var p=postById(cardId(c));if(!p)return;
+    var date=c.querySelector('.blog-date'),h=c.querySelector('.blog-body h3');
+    var v=document.createElement('span');v.className='fs-views';v.dataset.fsViews=p.id;
+    if(date&&date.parentNode){
+      var row=document.createElement('div');row.className='fs-topline';
+      date.parentNode.insertBefore(row,date);row.appendChild(date);row.appendChild(v);
+    }
+    if(h){var t=document.createElement('div');t.className='fs-ptags';t.innerHTML=tagsOf(p).map(tagBtn).join('');h.insertAdjacentElement('afterend',t);}
+  });
+}
+function decorateModal(id){
+  var p=postById(id);if(!p)return;
+  var v=$('fsModalViews');
+  if(!v){
+    v=document.createElement('span');v.id='fsModalViews';v.className='fs-views fs-views-m';
+    $('blogModalDate').insertAdjacentElement('afterend',v);
+    var t=document.createElement('div');t.id='fsModalTags';t.className='fs-ptags fs-ptags-m';
+    $('blogModalTitle').insertAdjacentElement('afterend',t);
+  }
+  v.dataset.fsViews=id;
+  $('fsModalTags').innerHTML=tagsOf(p).map(tagBtn).join('');
+  updateViewsUI();
+}
+function enhance(){buildChips();decorateCards();applyFilter();updateViewsUI();}
+
+/* ---------- hook into existing functions (original code untouched) ---------- */
+var _render=window.renderBlogs;
+window.renderBlogs=function(){var r=_render.apply(this,arguments);try{enhance();}catch(e){console.error('blog-plus',e);}return r;};
+var _open=window.openBlog;
+if(typeof _open==='function')window.openBlog=function(id){
+  var m=$('blogModal'),already=m&&m.classList.contains('open')&&activeBlogId===id;
+  var r=_open.apply(this,arguments);
+  try{if(postById(id)){decorateModal(id);if(!already)countView(id);}}catch(e){console.error('blog-plus',e);}
+  return r;
+};
+
+/* ---------- UI events ---------- */
+var inp=$('fsBlogSearch'),timer;
+inp.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(function(){q=norm(inp.value).trim();applyFilter();},110);});
+inp.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){inp.value='';q='';applyFilter();}
+  else if(e.key==='Enter'){e.preventDefault();inp.blur();}
+});
+$('fsBlogClear').addEventListener('click',function(){inp.value='';q='';applyFilter();inp.focus();});
+$('fsBlogTags').addEventListener('click',function(e){var b=e.target.closest('.fs-chip');if(b)setTag(b.dataset.tag,true,false);});
+$('fsBlogReset').addEventListener('click',resetFilters);
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('.fs-ptag');if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  if(b.closest('#blogModal')&&typeof closeBlog==='function')closeBlog();
+  setTag(b.dataset.tag,false,true);
+});
+
+/* ---------- 4) PHOTO VIEWER (existing #fsLb) : prev/next, swipe, counter, fullscreen ---------- */
+var lb=$('fsLb'),lbImg=$('fsLbImg'),stage=$('fsLbStage');
+if(lb&&lbImg&&stage){
+  var list=[],idx=0;
+  var prev=document.createElement('button'),next=document.createElement('button'),cnt=document.createElement('span'),fsb=document.createElement('button');
+  prev.type=next.type=fsb.type='button';
+  prev.className='fsLbNav prev';prev.setAttribute('aria-label','আগের ছবি');prev.textContent='‹';
+  next.className='fsLbNav next';next.setAttribute('aria-label','পরের ছবি');next.textContent='›';
+  cnt.id='fsLbCount';
+  fsb.id='fsLbFs';fsb.setAttribute('aria-label','Fullscreen');
+  fsb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  lb.appendChild(prev);lb.appendChild(next);lb.appendChild(cnt);lb.appendChild(fsb);
+  var fsReq=lb.requestFullscreen||lb.webkitRequestFullscreen,fsExit=document.exitFullscreen||document.webkitExitFullscreen;
+  if(!fsReq)fsb.style.display='none';   /* iPhone Safari: fullscreen API nai, lightbox to already puro screen */
+  var inFs=function(){return document.fullscreenElement||document.webkitFullscreenElement;};
+  fsb.addEventListener('click',function(){
+    try{
+      if(inFs()){var x=fsExit.call(document);if(x&&x.catch)x.catch(function(){});}
+      else{var y=fsReq.call(lb);if(y&&y.catch)y.catch(function(){});}
+    }catch(_){}
+  });
+  function sync(){lb.classList.toggle('multi',list.length>1);cnt.textContent=(idx+1)+' / '+list.length;}
+  function go(d){
+    if(list.length<2)return;
+    idx=(idx+d+list.length)%list.length;
+    lbImg.src=list[idx];
+    var r=$('fsLbReset');if(r)r.click();         /* zoom reset */
+    sync();
+    try{var n=new Image();n.src=list[(idx+1)%list.length];}catch(_){}
+  }
+  prev.addEventListener('click',function(){go(-1);});
+  next.addEventListener('click',function(){go(1);});
+  /* kon post-er kon chhobi click hoyeche */
+  document.addEventListener('click',function(e){
+    var t=e.target;if(!t||t.tagName!=='IMG')return;
+    if(!(t.closest('#blogGrid .blog-media')||t.closest('#blogDialogMedia')))return;
+    var gal=t.closest('.fs-gal'),l=[],i=0;
+    if(gal){var p=postById(Number(gal.dataset.galPost));if(p){l=imgList(p);i=Number(gal.dataset.galI||0);}}
+    if(l.length<2){l=[t.currentSrc||t.src];i=0;}
+    list=l;idx=i;sync();
+  },true);
+  document.addEventListener('keydown',function(e){
+    if(!lb.classList.contains('open'))return;
+    if(e.key==='ArrowRight'){e.stopPropagation();e.preventDefault();go(1);}
+    else if(e.key==='ArrowLeft'){e.stopPropagation();e.preventDefault();go(-1);}
+  },true);
+  /* swipe (shudhu zoom 100% thakle, jate pan-er shathe na mile) */
+  var down={},nDown=0;
+  stage.addEventListener('pointerdown',function(e){down[e.pointerId]={x:e.clientX,y:e.clientY};nDown=Object.keys(down).length;});
+  function end(e){
+    var d=down[e.pointerId];delete down[e.pointerId];
+    var single=nDown===1;nDown=Object.keys(down).length;
+    if(!d||!single||e.type==='pointercancel'||list.length<2)return;
+    var pct=$('fsLbPct');if(pct&&pct.textContent!=='100%')return;
+    var dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if(Math.abs(dx)>60&&Math.abs(dy)<Math.abs(dx)*0.6)go(dx<0?1:-1);
+  }
+  stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
+  /* lightbox bondho hole fullscreen-o bondho */
+  new MutationObserver(function(){
+    if(!lb.classList.contains('open')&&inFs()){try{fsExit.call(document);}catch(_){}}
+  }).observe(lb,{attributes:true,attributeFilter:['class']});
+}
+
+/* ---------- init ---------- */
+enhance();
+loadViews();
+})();
+</script>
+
 </body>
 </html>
