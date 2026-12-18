@@ -7225,8 +7225,9 @@ function setTag(id,toggle,scroll){
 function resetFilters(){q='';tag='all';var i=$('fsBlogSearch');if(i)i.value='';buildChips();applyFilter();}
 
 /* ---------- 3) VIEW COUNTER ----------
-   Shared count: Supabase table blog_views + view blog_view_counts (SQL README-te deya ache).
-   Table na thakle automatic fallback: ei browser-er nijer gona (local). */
+   Shared count: Supabase blog_views + blog_view_counts, written only through
+   record_blog_view RPC so the database enforces the 12-hour duplicate rule.
+   RPC/network unavailable hole local-only fallback is used. */
 var VK='fs_blog_viewed_v1',LK='fs_blog_views_local_v1',REVIEW_MS=12*3600*1000;
 var viewed={},localViews={},remoteViews=null;
 try{viewed=JSON.parse(safeLS.get(VK)||'{}')||{};}catch(_){}
@@ -7247,17 +7248,41 @@ async function loadViews(){
   }catch(e){remoteViews=null;}
   updateViewsUI();
 }
+var fsViewPending={};
 async function countView(id){
+  id=Number(id);
+  if(!Number.isSafeInteger(id)||id<=0)return;
   var now=Date.now();
-  if(viewed[id]&&now-viewed[id]<REVIEW_MS)return;      /* ek-i visitor, ek-i post: 12 ghonta-e 1 bar */
-  viewed[id]=now;safeLS.set(VK,JSON.stringify(viewed));
-  localViews[id]=(localViews[id]||0)+1;safeLS.set(LK,JSON.stringify(localViews));
-  updateViewsUI();
+  /* Fast browser-side dedupe; the database RPC enforces the same rule server-side. */
+  if(viewed[id]&&now-viewed[id]<REVIEW_MS)return;
+  if(fsViewPending[id])return;
+  fsViewPending[id]=true;
   try{
-    var r=await sb.from('blog_views').insert({post_id:id,anon_id:anonId});
+    /* SECURITY: do not insert directly from the browser; the RPC validates and
+       serializes requests so repeated requests with the same anon_id are ignored. */
+    var r=await sb.rpc('record_blog_view',{p_post_id:id,p_anon_id:anonId});
     if(r.error)throw r.error;
-    if(remoteViews)remoteViews[id]=(remoteViews[id]||0)+1;
-  }catch(e){/* table nai: local count-i dekhabe */}
+    if(r.data===true){
+      viewed[id]=Date.now();
+      safeLS.set(VK,JSON.stringify(viewed));
+      localViews[id]=(localViews[id]||0)+1;
+      safeLS.set(LK,JSON.stringify(localViews));
+      if(remoteViews)remoteViews[id]=(remoteViews[id]||0)+1;
+    }else{
+      /* Server says this browser ID already counted this post in the last 12h. */
+      viewed[id]=Date.now();
+      safeLS.set(VK,JSON.stringify(viewed));
+    }
+  }catch(e){
+    /* Keep the page usable if the RPC is not deployed or the network is offline.
+       This local fallback is not added to the shared Supabase total. */
+    localViews[id]=(localViews[id]||0)+1;
+    safeLS.set(LK,JSON.stringify(localViews));
+    if(remoteViews===null)updateViewsUI();
+    console.warn('FS blog view validation unavailable:',e&&e.message?e.message:e);
+  }finally{
+    delete fsViewPending[id];
+  }
   updateViewsUI();
 }
 
