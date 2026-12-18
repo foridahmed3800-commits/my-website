@@ -7316,13 +7316,17 @@ function decorateModal(id){
 /* A post counts as a view when its card is genuinely seen on screen,
    not when the visitor clicks “Read post”. A short visibility dwell avoids
    counting cards that flash past while scrolling. */
-var fsViewObserver=null;
+var fsViewObserver=null,fsViewMutationObserver=null;
 function observeVisibleBlogCards(){
+  if(!grid)return;
+  var cards=grid.querySelectorAll('.blog-card:not(.fs-hide)');
   if(!('IntersectionObserver' in window)){
-    /* Older browser fallback: count cards that are currently in the viewport. */
-    grid.querySelectorAll('.blog-card:not(.fs-hide)').forEach(function(card){
+    /* Android WebView fallback: count visible cards after layout has settled. */
+    cards.forEach(function(card){
       var rect=card.getBoundingClientRect();
-      if(rect.bottom>0 && rect.top<window.innerHeight && !card.dataset.fsViewSeen){
+      var visible=rect.width>0 && rect.height>0 && rect.bottom>0 &&
+        rect.top<window.innerHeight && rect.right>0 && rect.left<window.innerWidth;
+      if(visible && !card.dataset.fsViewSeen){
         card.dataset.fsViewSeen='1';countView(cardId(card));
       }
     });
@@ -7332,30 +7336,54 @@ function observeVisibleBlogCards(){
     fsViewObserver=new IntersectionObserver(function(entries){
       entries.forEach(function(entry){
         var card=entry.target;
-        if(entry.isIntersecting && entry.intersectionRatio>=0.35 && !card.dataset.fsViewSeen){
+        if(entry.isIntersecting && entry.intersectionRatio>=0.25 &&
+           !card.dataset.fsViewSeen && card.dataset.fsViewSeen!=='pending'){
           card.dataset.fsViewSeen='pending';
           setTimeout(function(){
             if(!document.documentElement.contains(card))return;
             var rect=card.getBoundingClientRect();
-            var visible=rect.bottom>0 && rect.top<window.innerHeight &&
-              Math.min(rect.bottom,window.innerHeight)-Math.max(rect.top,0) >= Math.min(rect.height,160);
+            var visible=rect.width>0 && rect.height>0 && rect.bottom>0 &&
+              rect.top<window.innerHeight && rect.right>0 && rect.left<window.innerWidth &&
+              Math.min(rect.bottom,window.innerHeight)-Math.max(rect.top,0) >= Math.min(rect.height,120);
             if(visible && card.dataset.fsViewSeen==='pending'){
               card.dataset.fsViewSeen='1';
               countView(cardId(card));
-              fsViewObserver.unobserve(card);
+              try{fsViewObserver.unobserve(card);}catch(_){}
             }else if(card.dataset.fsViewSeen==='pending'){
               delete card.dataset.fsViewSeen;
             }
           },700);
+        }else if(!entry.isIntersecting && card.dataset.fsViewSeen==='pending'){
+          /* Allow a later re-entry to start a fresh dwell interval. */
+          delete card.dataset.fsViewSeen;
         }
       });
-    },{threshold:[0,0.35,0.6]});
+    },{threshold:[0,0.25,0.5]});
   }
-  grid.querySelectorAll('.blog-card:not(.fs-hide)').forEach(function(card){
-    if(!card.dataset.fsViewSeen)fsViewObserver.observe(card);
+  cards.forEach(function(card){
+    if(!card.dataset.fsViewSeen){
+      try{fsViewObserver.observe(card);}catch(_){}
+    }
   });
 }
-function enhance(){buildChips();decorateCards();applyFilter();updateViewsUI();observeVisibleBlogCards();}
+function scheduleVisibleBlogScan(){
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){
+      observeVisibleBlogCards();
+    });
+  });
+}
+function enhance(){
+  buildChips();decorateCards();applyFilter();updateViewsUI();
+  scheduleVisibleBlogScan();
+  /* Re-scan after Supabase posts, pagination, filters, or card re-rendering. */
+  if(!fsViewMutationObserver && grid && 'MutationObserver' in window){
+    fsViewMutationObserver=new MutationObserver(function(){
+      scheduleVisibleBlogScan();
+    });
+    fsViewMutationObserver.observe(grid,{childList:true,subtree:true});
+  }
+}
 
 /* ---------- hook into existing functions (original code untouched) ---------- */
 var _render=window.renderBlogs;
@@ -7451,6 +7479,13 @@ if(lb&&lbImg&&stage){
 /* ---------- init ---------- */
 enhance();
 loadViews();
+
+/* Android WebView / mobile browser may restore the page without a full reload. */
+window.addEventListener('pageshow',scheduleVisibleBlogScan);
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden)scheduleVisibleBlogScan();
+});
+window.addEventListener('resize',scheduleVisibleBlogScan,{passive:true});
 })();
 </script>
 
