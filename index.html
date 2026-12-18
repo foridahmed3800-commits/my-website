@@ -834,6 +834,22 @@ html.fs-pd img, html.fs-pd video, html.fs-pd canvas, html.fs-pd iframe{max-width
   }
 
 </style>
+<style id="fs-blog-view-social-design">
+/* Social-platform inspired blog metrics: clean, compact, readable on mobile. */
+.fs-topline{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.fs-views{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
+  background:linear-gradient(135deg,rgba(47,95,255,.11),rgba(0,180,120,.10));
+  border:1px solid rgba(47,95,255,.18);color:#2349b8;font:800 11px 'Inter',sans-serif;
+  letter-spacing:.02em;white-space:nowrap}
+.fs-views:before{content:"";width:7px;height:7px;border-radius:50%;background:#16a36a;
+  box-shadow:0 0 0 3px rgba(22,163,106,.12)}
+.fs-views-m{margin:0 0 8px 10px;vertical-align:middle}
+.blog-card-actions .blog-card-action{border-radius:999px}
+.blog-card-actions .share-card{border-color:rgba(47,95,255,.24)}
+.blog-card-actions .share-card:hover{background:#1877f2;border-color:#1877f2}
+.blog-video-badge{letter-spacing:.04em}
+@media(max-width:600px){.fs-views{font-size:10px;padding:6px 9px}.fs-topline{gap:7px}}
+</style>
 <style id="reaction-fix-css">
 .blog-card-action,.blog-action{cursor:pointer;user-select:none}
 .blog-card-action:disabled,.blog-action:disabled{opacity:.6;cursor:wait}
@@ -7272,16 +7288,57 @@ function decorateModal(id){
   $('fsModalTags').innerHTML=tagsOf(p).map(tagBtn).join('');
   updateViewsUI();
 }
-function enhance(){buildChips();decorateCards();applyFilter();updateViewsUI();}
+/* A post counts as a view when its card is genuinely seen on screen,
+   not when the visitor clicks “Read post”. A short visibility dwell avoids
+   counting cards that flash past while scrolling. */
+var fsViewObserver=null;
+function observeVisibleBlogCards(){
+  if(!('IntersectionObserver' in window)){
+    /* Older browser fallback: count cards that are currently in the viewport. */
+    grid.querySelectorAll('.blog-card:not(.fs-hide)').forEach(function(card){
+      var rect=card.getBoundingClientRect();
+      if(rect.bottom>0 && rect.top<window.innerHeight && !card.dataset.fsViewSeen){
+        card.dataset.fsViewSeen='1';countView(cardId(card));
+      }
+    });
+    return;
+  }
+  if(!fsViewObserver){
+    fsViewObserver=new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        var card=entry.target;
+        if(entry.isIntersecting && entry.intersectionRatio>=0.35 && !card.dataset.fsViewSeen){
+          card.dataset.fsViewSeen='pending';
+          setTimeout(function(){
+            if(!document.documentElement.contains(card))return;
+            var rect=card.getBoundingClientRect();
+            var visible=rect.bottom>0 && rect.top<window.innerHeight &&
+              Math.min(rect.bottom,window.innerHeight)-Math.max(rect.top,0) >= Math.min(rect.height,160);
+            if(visible && card.dataset.fsViewSeen==='pending'){
+              card.dataset.fsViewSeen='1';
+              countView(cardId(card));
+              fsViewObserver.unobserve(card);
+            }else if(card.dataset.fsViewSeen==='pending'){
+              delete card.dataset.fsViewSeen;
+            }
+          },700);
+        }
+      });
+    },{threshold:[0,0.35,0.6]});
+  }
+  grid.querySelectorAll('.blog-card:not(.fs-hide)').forEach(function(card){
+    if(!card.dataset.fsViewSeen)fsViewObserver.observe(card);
+  });
+}
+function enhance(){buildChips();decorateCards();applyFilter();updateViewsUI();observeVisibleBlogCards();}
 
 /* ---------- hook into existing functions (original code untouched) ---------- */
 var _render=window.renderBlogs;
 window.renderBlogs=function(){var r=_render.apply(this,arguments);try{enhance();}catch(e){console.error('blog-plus',e);}return r;};
 var _open=window.openBlog;
 if(typeof _open==='function')window.openBlog=function(id){
-  var m=$('blogModal'),already=m&&m.classList.contains('open')&&activeBlogId===id;
   var r=_open.apply(this,arguments);
-  try{if(postById(id)){decorateModal(id);if(!already)countView(id);}}catch(e){console.error('blog-plus',e);}
+  try{if(postById(id))decorateModal(id);}catch(e){console.error('blog-plus',e);}
   return r;
 };
 
