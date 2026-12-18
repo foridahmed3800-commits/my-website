@@ -4261,7 +4261,7 @@ const icon={
    locally so the app still shows posts offline. */
 const BLOGS_CACHE_KEY='fs_blog_posts_cache_v1';
 const BASE_POST_IDS=new Set(blogs.map(b=>b.id));
-function normPost(p){return {id:Number(p.id),date:p.date||'',title:p.title||'',video:p.video||'',image:p.image||'',link:p.link||'',body:p.body||''};}
+function normPost(p){return {id:Number(p.id),date:p.date||'',title:p.title||'',video:p.video||'',image:p.image||'',images:Array.isArray(p.images)?p.images:undefined,link:p.link||'',body:p.body||''};}
 function mergePosts(list){
   list.forEach(p=>{
     const post=normPost(p); if(!Number.isFinite(post.id))return;
@@ -4604,6 +4604,64 @@ function ytEmbedSrc(id){
   });
 })();
 
+/* ===== MULTI IMAGE =====
+   Ekta post-e ekadhik chhobi dite pari. 3 vabe deya jay:
+   1) image: "a.jpg|b.jpg|c.jpg"      ( | diye alada, ba notun line-e )
+   2) image: '["a.jpg","b.jpg"]'      ( JSON list )
+   3) images: ["a.jpg","b.jpg"]       ( static post-er jonno )
+   Ekta chhobi hole age-r moto-i kaj korbe. */
+function imgList(p){
+  let a=[];
+  if(p&&Array.isArray(p.images)) a=p.images;
+  else if(p&&p.image){
+    const s=String(p.image).trim();
+    if(s.charAt(0)==='['){try{a=JSON.parse(s);}catch(_){a=[s];}}
+    else a=s.split(/\s*(?:\||\r?\n)\s*/);
+  }
+  return a.map(x=>String(x).trim()).filter(Boolean);
+}
+function galControls(n,i){
+  let dots='';for(let k=0;k<n;k++)dots+=`<button type="button" class="fs-gal-dot${k===i?' on':''}" data-i="${k}" aria-label="Photo ${k+1}"></button>`;
+  return `<button type="button" class="fs-gal-nav prev" aria-label="Previous photo">‹</button><button type="button" class="fs-gal-nav next" aria-label="Next photo">›</button><span class="fs-gal-count">${i+1} / ${n}</span><div class="fs-gal-dots">${dots}</div>`;
+}
+function galGo(box,dir,abs){
+  const post=blogs.find(b=>b.id===Number(box.dataset.galPost)); if(!post)return;
+  const list=imgList(post); if(list.length<2)return;
+  let i=Number(box.dataset.galI||0);
+  i=(abs!=null)?abs:(i+dir+list.length)%list.length;
+  box.dataset.galI=String(i);
+  const img=box.querySelector('img'); if(img) img.src=list[i];
+  box.querySelectorAll('.fs-gal-dot').forEach((d,k)=>d.classList.toggle('on',k===i));
+  const c=box.querySelector('.fs-gal-count'); if(c) c.textContent=(i+1)+' / '+list.length;
+  try{const nx=new Image(); nx.src=list[(i+1)%list.length];}catch(_){}
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest&&e.target.closest('.fs-gal-nav,.fs-gal-dot'); if(!t)return;
+  const box=t.closest('.fs-gal'); if(!box)return;
+  e.preventDefault(); e.stopPropagation();
+  if(t.classList.contains('fs-gal-dot')) galGo(box,0,Number(t.dataset.i));
+  else galGo(box,t.classList.contains('next')?1:-1);
+});
+(function(){ /* phone swipe */
+  let sx=0,sy=0,sb=null;
+  document.addEventListener('touchstart',e=>{
+    const b=e.target.closest&&e.target.closest('.fs-gal');
+    if(!b||e.touches.length!==1){sb=null;return;}
+    sb=b;sx=e.touches[0].clientX;sy=e.touches[0].clientY;
+  },{passive:true});
+  document.addEventListener('touchend',e=>{
+    if(!sb)return; const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
+    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5) galGo(sb,dx<0?1:-1);
+    sb=null;
+  },{passive:true});
+  document.addEventListener('keydown',e=>{ /* keyboard arrows (post khola thakle) */
+    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+    const m=document.getElementById('blogModal'); if(!m||!m.classList.contains('open'))return;
+    if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;
+    const b=m.querySelector('.fs-gal'); if(b) galGo(b,e.key==='ArrowRight'?1:-1);
+  });
+})();
+
 function mediaHTML(post,modal=false){
   const cls=modal?'':'blog-media';
   if(post.video){
@@ -4627,7 +4685,9 @@ function mediaHTML(post,modal=false){
     }
     return `<div class="${cls}">${player}${modal?'':'<span class="blog-video-badge">▶ VIDEO</span>'}</div>`;
   }
-  if(post.image) return `<div class="${cls}"><img src="${esc(post.image)}" alt="${esc(post.title)}" loading="lazy" decoding="async"></div>`;
+  const imgs=imgList(post);
+  if(imgs.length>1) return `<div class="${cls} fs-gal" data-gal-post="${post.id}" data-gal-i="0"><img src="${esc(imgs[0])}" alt="${esc(post.title)}" loading="lazy" decoding="async">${galControls(imgs.length,0)}</div>`;
+  if(imgs.length===1) return `<div class="${cls}"><img src="${esc(imgs[0])}" alt="${esc(post.title)}" loading="lazy" decoding="async"></div>`;
   return modal?'<div class="media-placeholder" style="height:100%;">FS. Journal</div>':'<div class="blog-media"><div class="media-placeholder">FS. Journal</div></div>';
 }
 
@@ -6791,10 +6851,11 @@ body.light-theme .comment-item p{color:#5b6b80!important}
       var fn=String(p.video).split('?')[0].split('/').pop()||(base+'.mp4');
       return {url:p.video,name:fn};
     }
-    if(p.image){
-      if(/^data:/.test(p.image)){var t=(p.image.match(/^data:image\/(\w+)/)||[])[1]||'jpg';return {url:p.image,name:base+'.'+t}}
-      var f=String(p.image).split('?')[0].split('/').pop()||(base+'.jpg');
-      return {url:p.image,name:f};
+    var im0=(window.imgList?imgList(p)[0]:p.image);
+    if(im0){
+      if(/^data:/.test(im0)){var t=(im0.match(/^data:image\/(\w+)/)||[])[1]||'jpg';return {url:im0,name:base+'.'+t}}
+      var f=String(im0).split('?')[0].split('/').pop()||(base+'.jpg');
+      return {url:im0,name:f};
     }
     return null;
   }
@@ -6882,6 +6943,22 @@ body.light-theme .comment-item p{color:#5b6b80!important}
 })();
 </script>
 
+<style id="fs-blog-gallery-css">
+/* Blog multi-photo gallery: arrows, dots, counter */
+.fs-gal{position:relative!important}
+.fs-gal .fs-gal-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:6;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(3,10,7,.62);color:#fff;font:400 26px/1 Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:0 0 3px;cursor:pointer;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:manipulation;transition:background .15s,border-color .15s}
+.fs-gal .fs-gal-nav:hover{background:rgba(0,245,107,.85);border-color:#00f56b;color:#021008}
+.fs-gal .fs-gal-nav.prev{left:10px}
+.fs-gal .fs-gal-nav.next{right:10px}
+.fs-gal .fs-gal-count{position:absolute;left:10px;top:10px;z-index:6;padding:4px 9px;border-radius:999px;background:rgba(3,10,7,.7);color:#fff;font:700 11.5px/1 Inter,Arial,sans-serif;letter-spacing:.04em;pointer-events:none}
+.fs-gal .fs-gal-dots{position:absolute;left:0;right:0;bottom:9px;z-index:6;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.fs-gal .fs-gal-dot{pointer-events:auto;width:8px;height:8px;padding:0;border-radius:50%;border:0;background:rgba(255,255,255,.5);cursor:pointer;box-shadow:0 0 0 1px rgba(0,0,0,.35);transition:width .2s,background .2s}
+.fs-gal .fs-gal-dot.on{width:20px;border-radius:6px;background:#00f56b}
+@media(max-width:600px){
+  .fs-gal .fs-gal-nav{width:32px;height:32px;font-size:22px}
+  .fs-gal .fs-gal-nav.prev{left:6px}.fs-gal .fs-gal-nav.next{right:6px}
+}
+</style>
 <style id="fs-burger-css">
 /* phone landscape-e burger menu: 860px media query-er mobile nav rule-gulo html.fs-burger-er jonno */
 html.fs-burger .nav-links{display:none!important}
