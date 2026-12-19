@@ -7498,9 +7498,8 @@ window.addEventListener('resize',scheduleVisibleBlogScan,{passive:true});
     {id:'fsLb',      close:function(){var b=$('fsLbClose');if(b)b.click();}},
     {id:'fsFind',    close:function(){var b=$('fsFindClose');if(b)b.click();else $('fsFind').classList.remove('open');}},
     {id:'v8AdminModal',close:function(){$('v8AdminModal').classList.remove('open');}},
-    {id:'blogModal', close:function(){if(typeof closeBlog==='function')closeBlog();else $('blogModal').classList.remove('open');}},
-    {id:'mobileMenu',close:function(){if(typeof setMenu==='function')setMenu(false);else $('mobileMenu').classList.remove('open');}}
-  ];
+    {id:'blogModal', close:function(){if(typeof closeBlog==='function')closeBlog();else $('blogModal').classList.remove('open');}}
+  ]; /* mobileMenu ei list-e nei: menu link tap-e hash navigation hoy, history.go(-1) tar sathe conflict kore menu link kaj korto na */
   function isOpen(o){var e=$(o.id);return !!(e&&e.classList.contains('open'));}
   function openCount(){var n=0;for(var i=0;i<OV.length;i++)if(isOpen(OV[i]))n++;return n;}
   function level(){var st=history.state;return (st&&typeof st==='object'&&st.fsOv)|0;}
@@ -7562,6 +7561,7 @@ html.fs-hidden *,html.fs-hidden *::before,html.fs-hidden *::after{animation-play
 /* lite mode: weak phones, Data Saver, slow network, reduced motion */
 html.fs-lite *,html.fs-lite *::before,html.fs-lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
 html.fs-lite{scroll-behavior:auto!important}
+html.fs-nocv section{content-visibility:visible!important}
 html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
 </style>
@@ -7573,6 +7573,9 @@ html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
     c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||'')||
     (window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
   if(weak)d.classList.add('fs-lite');
+  /* nav link (#section) tap korle off-screen skip bondho, noile section-er height ager-theke jana na thakay jump bhul jaygay jay */
+  document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(a)d.classList.add('fs-nocv');},true);
+  addEventListener('hashchange',function(){d.classList.add('fs-nocv');});
   /* background tab / app: pause CSS animations */
   document.addEventListener('visibilitychange',function(){d.classList.toggle('fs-hidden',document.hidden);});
   /* pause animations in sections that are off-screen */
