@@ -6941,14 +6941,14 @@ body.light-theme .comment-item p{color:#5b6b80!important}
 /* Browser jodi page refresh kore dey (pull-to-refresh / memory), tobuo khola post abar khule jabe, home-e jabe na */
 (function(){
   var o=window.openBlog, c=window.closeBlog;
+  /* URL hash (#blog-ID) ekhon back-button script (fs-android-back) push kore; ekhane shudhu close-e hash muche felbo.
+     history.state obossoi rakhte hobe, noile back-stack hishab bhenge jay. */
   if(typeof o==='function') window.openBlog=function(id){
-    var r=o.apply(this,arguments);
-    try{history.replaceState(null,'',location.pathname+location.search+'#blog-'+id);}catch(e){}
-    return r;
+    return o.apply(this,arguments);
   };
   if(typeof c==='function') window.closeBlog=function(){
     var r=c.apply(this,arguments);
-    try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+    try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
     return r;
   };
 })();
@@ -7225,61 +7225,55 @@ function setTag(id,toggle,scroll){
 function resetFilters(){q='';tag='all';var i=$('fsBlogSearch');if(i)i.value='';buildChips();applyFilter();}
 
 /* ---------- 3) VIEW COUNTER ----------
-   Shared count: Supabase blog_views + blog_view_counts, written only through
-   record_blog_view RPC so the database enforces the 12-hour duplicate rule.
-   RPC/network unavailable hole local-only fallback is used. */
-var VK='fs_blog_viewed_v1',LK='fs_blog_views_local_v1',REVIEW_MS=12*3600*1000;
-var viewed={},localViews={},remoteViews=null;
+   Website ar APK duto-i ekই Supabase total dekhay: blog_view_counts (aggregate of blog_views).
+   Ekই browser ID (anonId) + ekই post = shob shomoy maximum 1 view (DB unique index + record_blog_view RPC).
+   Network/RPC fail korle kono local count jog hoy na; pore abar try hobe. */
+var VK='fs_blog_viewed_v1',CK='fs_blog_view_counts_v1';
+var viewed={},remoteViews=null,cachedViews={};
 try{viewed=JSON.parse(safeLS.get(VK)||'{}')||{};}catch(_){}
-try{localViews=JSON.parse(safeLS.get(LK)||'{}')||{};}catch(_){}
-function viewsOf(id){return remoteViews?(remoteViews[id]||0):(localViews[id]||0);}
+try{cachedViews=JSON.parse(safeLS.get(CK)||'{}')||{};}catch(_){}
+function viewsOf(id){var src=remoteViews||cachedViews;return Number(src[id])||0;}
 function updateViewsUI(){
   document.querySelectorAll('[data-fs-views]').forEach(function(el){
     var n=viewsOf(Number(el.dataset.fsViews));
     el.textContent='👁 '+fmt(n);
-    el.title=n+' বার দেখা হয়েছে'+(remoteViews?'':' (এই ডিভাইসে)');
+    el.title=n+' বার দেখা হয়েছে';
   });
 }
 async function loadViews(){
   try{
     var r=await sb.from('blog_view_counts').select('post_id,views');
     if(r.error)throw r.error;
-    remoteViews={};(r.data||[]).forEach(function(x){remoteViews[Number(x.post_id)]=Number(x.views)||0;});
-  }catch(e){remoteViews=null;}
+    var m={};(r.data||[]).forEach(function(x){m[Number(x.post_id)]=Number(x.views)||0;});
+    remoteViews=m;cachedViews=m;
+    safeLS.set(CK,JSON.stringify(m));
+  }catch(e){
+    /* offline: last known Supabase total dekhao (cachedViews) */
+    console.warn('FS blog view counts unavailable:',e&&e.message?e.message:e);
+  }
   updateViewsUI();
 }
 var fsViewPending={};
 async function countView(id){
   id=Number(id);
   if(!Number.isSafeInteger(id)||id<=0)return;
-  var now=Date.now();
-  /* Fast browser-side dedupe; the database RPC enforces the same rule server-side. */
-  if(viewed[id]&&now-viewed[id]<REVIEW_MS)return;
+  if(viewed[id])return;            /* same browser ID + same post: kokhono 2nd bar na */
   if(fsViewPending[id])return;
   fsViewPending[id]=true;
   try{
-    /* SECURITY: do not insert directly from the browser; the RPC validates and
-       serializes requests so repeated requests with the same anon_id are ignored. */
     var r=await sb.rpc('record_blog_view',{p_post_id:id,p_anon_id:anonId});
     if(r.error)throw r.error;
-    if(r.data===true){
-      viewed[id]=Date.now();
-      safeLS.set(VK,JSON.stringify(viewed));
-      localViews[id]=(localViews[id]||0)+1;
-      safeLS.set(LK,JSON.stringify(localViews));
-      if(remoteViews)remoteViews[id]=(remoteViews[id]||0)+1;
-    }else{
-      /* Server says this browser ID already counted this post in the last 12h. */
-      viewed[id]=Date.now();
-      safeLS.set(VK,JSON.stringify(viewed));
+    viewed[id]=Date.now();         /* server answer pawar por-i mark kori (true/false dui-i) */
+    safeLS.set(VK,JSON.stringify(viewed));
+    if(r.data===true){             /* server notun view gunlo -> UI-te +1 */
+      if(!remoteViews)remoteViews=Object.assign({},cachedViews);
+      remoteViews[id]=(remoteViews[id]||0)+1;
+      cachedViews=remoteViews;
+      safeLS.set(CK,JSON.stringify(cachedViews));
     }
   }catch(e){
-    /* Keep the page usable if the RPC is not deployed or the network is offline.
-       This local fallback is not added to the shared Supabase total. */
-    localViews[id]=(localViews[id]||0)+1;
-    safeLS.set(LK,JSON.stringify(localViews));
-    if(remoteViews===null)updateViewsUI();
-    console.warn('FS blog view validation unavailable:',e&&e.message?e.message:e);
+    /* RPC/network fail: shared total-e kichu jog hobe na, viewed mark-o hobe na -> pore abar try */
+    console.warn('FS blog view not recorded:',e&&e.message?e.message:e);
   }finally{
     delete fsViewPending[id];
   }
@@ -7483,11 +7477,115 @@ loadViews();
 /* Android WebView / mobile browser may restore the page without a full reload. */
 window.addEventListener('pageshow',scheduleVisibleBlogScan);
 document.addEventListener('visibilitychange',function(){
-  if(!document.hidden)scheduleVisibleBlogScan();
+  if(!document.hidden){scheduleVisibleBlogScan();loadViews();}
 });
 window.addEventListener('resize',scheduleVisibleBlogScan,{passive:true});
 })();
 </script>
 
+
+<script id="fs-android-back">
+/* ===== Back button fix (Android nav bar / gesture back, APK WebView, browser back) =====
+   Aager somossa: popup/lightbox/menu khulle browser history-te kono entry hoto na, tai Back dile
+   sorasori app/site theke ber hoye jeto. Ekhon:
+   - kono overlay (lightbox, search, admin, blog popup, mobile menu) khulle 1-ta history entry push hoy
+   - Back dile shudhu shobcheye upore thaka overlay-ta bondho hoy
+   - kono overlay khola na thakle Back ager moto kaj kore (home-e gele app/site theke ber hoy) */
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id);};
+  var OV=[ /* upor theke niche: ager item-ta age bondho hobe */
+    {id:'fsLb',      close:function(){var b=$('fsLbClose');if(b)b.click();}},
+    {id:'fsFind',    close:function(){var b=$('fsFindClose');if(b)b.click();else $('fsFind').classList.remove('open');}},
+    {id:'v8AdminModal',close:function(){$('v8AdminModal').classList.remove('open');}},
+    {id:'blogModal', close:function(){if(typeof closeBlog==='function')closeBlog();else $('blogModal').classList.remove('open');}},
+    {id:'mobileMenu',close:function(){if(typeof setMenu==='function')setMenu(false);else $('mobileMenu').classList.remove('open');}}
+  ];
+  function isOpen(o){var e=$(o.id);return !!(e&&e.classList.contains('open'));}
+  function openCount(){var n=0;for(var i=0;i<OV.length;i++)if(isOpen(OV[i]))n++;return n;}
+  function level(){var st=history.state;return (st&&typeof st==='object'&&st.fsOv)|0;}
+  function blogHash(){
+    try{if(isOpen(OV[3])&&typeof activeBlogId!=='undefined'&&activeBlogId!==null)return '#blog-'+activeBlogId;}catch(_){}
+    return '';
+  }
+  function cleanSharedHash(){
+    /* shared-link hash (#blog-ID) thakle muche din, noile hashchange popup abar khule dey */
+    try{
+      if(!isOpen(OV[3])&&/^#\/?(?:blog|post|p)[-\/=]?\d+\/?$/i.test(location.hash))
+        history.replaceState(history.state,'',location.pathname+location.search);
+    }catch(_){}
+  }
+  var busy=false,busyTimer=0;
+  function sync(){
+    if(busy)return;
+    var n=openCount(),l=level();
+    if(n>l){
+      var url=location.pathname+location.search+blogHash();
+      for(;l<n;l++){try{history.pushState({fsOv:l+1},'',url);}catch(e){break;}}
+    }else if(n<l){
+      /* overlay UI theke (X / bairer tap) bondho hoyeche -> ekta extra entry pichone felo */
+      busy=true;clearTimeout(busyTimer);
+      busyTimer=setTimeout(function(){busy=false;sync();},900);
+      try{history.go(n-l);}catch(e){busy=false;}
+    }
+  }
+  function closeTop(){
+    for(var i=0;i<OV.length;i++){if(isOpen(OV[i])){try{OV[i].close();}catch(_){}return true;}}
+    return false;
+  }
+  window.addEventListener('popstate',function(){
+    if(busy){busy=false;clearTimeout(busyTimer);cleanSharedHash();return;}   /* amader nijer history.go() */
+    var guard=0;
+    while(openCount()>level()&&guard++<6){ if(!closeTop())break; }           /* user Back dilo */
+    cleanSharedHash();
+  });
+  if('MutationObserver' in window){
+    var mo=new MutationObserver(function(){sync();});
+    OV.forEach(function(o){var e=$(o.id);if(e)mo.observe(e,{attributes:true,attributeFilter:['class']});});
+  }
+  sync(); /* page reload-e popup khola thakle history mile jay */
+})();
+</script>
+
+
+<style id="fs-smooth-css">
+/* Smooth on every device: layout safety + skip off-screen rendering + adaptive lite mode */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{overflow-x:clip}
+img,video,canvas,svg,iframe{max-width:100%}
+button,a,input,select,textarea,label{touch-action:manipulation}
+/* off-screen sections are not rendered until near the viewport (big scroll/memory win) */
+#world-control,#live-model,#platform,#fs-command,#qq-community,#about,#services,#solutions,#b2b-analytics,#soc-command-center,#live-image-forensics,#forensics,#imei-lab,#bd-licence-lab,#kali-forensics,#bd-cyber-watch,#bd-cyber-safety,#bd-hub-plus,#bd-intel-v3,#forensic-3d,#earth-weather,#contact{content-visibility:auto;contain-intrinsic-size:auto 900px}
+/* animations only run while visible, and stop when the tab/app is in background */
+.fs-offscreen,.fs-offscreen *,.fs-offscreen *::before,.fs-offscreen *::after,
+html.fs-hidden *,html.fs-hidden *::before,html.fs-hidden *::after{animation-play-state:paused!important}
+/* lite mode: weak phones, Data Saver, slow network, reduced motion */
+html.fs-lite *,html.fs-lite *::before,html.fs-lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
+html.fs-lite{scroll-behavior:auto!important}
+html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+</style>
+<script id="fs-smooth-js">
+(function(){
+  'use strict';
+  var d=document.documentElement,n=navigator,c=n.connection||{};
+  var weak=(n.deviceMemory&&n.deviceMemory<=4)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||
+    c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||'')||
+    (window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
+  if(weak)d.classList.add('fs-lite');
+  /* background tab / app: pause CSS animations */
+  document.addEventListener('visibilitychange',function(){d.classList.toggle('fs-hidden',document.hidden);});
+  /* pause animations in sections that are off-screen */
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('fs-offscreen',!e.isIntersecting);});},{rootMargin:'200px 0px'});
+    document.querySelectorAll('section[id]').forEach(function(s){io.observe(s);});
+  }
+  /* images: decode off the main thread, lazy-load anything below the fold */
+  document.querySelectorAll('img').forEach(function(im){
+    im.decoding='async';
+    if(!im.hasAttribute('loading')&&im.getBoundingClientRect().top>innerHeight*1.5)im.loading='lazy';
+  });
+})();
+</script>
 </body>
 </html>
