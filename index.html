@@ -4823,23 +4823,7 @@ function openBlog(id){
   renderComments();
   modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden';
 }
-function closeBlog(){const mb=document.getElementById('blogDialogMedia');ytExpandedId=null;mb.innerHTML='';delete mb.dataset.postId;document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;if(window.fsRevealSite)window.fsRevealSite();fsAfterShareClose();}
-/* Shared link theke post khulle: close korle shared-highlight/hash muche sob blog list dekhao ar Blog section e niye jao */
-function fsAfterShareClose(){
-  try{
-    if(sharedPostId===null)return;
-    sharedPostId=null;
-    if(/^https?:/.test(location.protocol)){
-      const u=new URL(location.href);
-      ['blog','post','p','id','b'].forEach(k=>u.searchParams.delete(k));
-      u.pathname=u.pathname.replace(/\/p\/\d+\/?$/,'/');
-      history.replaceState(null,'',u.pathname+u.search);
-    }
-    renderBlogs();
-    const el=document.getElementById('blogs')||document.getElementById('blogGrid');
-    if(el)setTimeout(()=>el.scrollIntoView({behavior:'auto',block:'start'}),60);
-  }catch(_){}
-}
+function closeBlog(){const mb=document.getElementById('blogDialogMedia');ytExpandedId=null;mb.innerHTML='';delete mb.dataset.postId;document.getElementById('blogModal').classList.remove('open');document.getElementById('blogModal').setAttribute('aria-hidden','true');document.body.style.overflow='';activeBlogId=null;if(window.fsRevealSite)window.fsRevealSite();}
 async function shareBlog(){
   const post=blogs.find(x=>x.id===activeBlogId); if(!post)return;
   const loc=getLocal(activeBlogId); loc.shares++; saveLocal();
