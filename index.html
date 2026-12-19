@@ -7592,11 +7592,12 @@ html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
 </script>
 
 <script id="fs-shared-stay">
-/* Shared link (/p/53, #blog-53 ...) theke khola post-er X (close) click korle:
-   onno blog/home-e jump korbe na; sei blog-er card-i screen-er majhkhane thakbe (highlight shoho),
-   baki blog niche/upore thakbe. User nije scroll korle ar auto-scroll korbe na. */
+/* Shared link theke khola post-er X (close) click korle sei blog-er card-i screen-er majhkhane thakbe.
+   Browser-er nijer scroll-restore (history.go(-1) er por) ar page-er onno scroll jate override na kore,
+   tai kichukkhon dhore card-ta majhkhane dhore rakhi. User nije scroll korle bondho. */
 (function(){
-  var sharedId=null, touched=false, timers=[];
+  var sharedId=null, touched=false, timers=[], until=0;
+  try{ if('scrollRestoration' in history) history.scrollRestoration='manual'; }catch(_){}
   function urlId(){
     try{ if(typeof getSharedIdFromUrl==='function'){var v=getSharedIdFromUrl(); if(v!==null) return v;} }catch(_){}
     try{
@@ -7605,30 +7606,30 @@ html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
     }catch(_){}
     return null;
   }
-  sharedId=urlId();   /* page shared link diye khulle ekhoni id mone rakhi */
-  ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){
-    addEventListener(ev,function(){ if(timers.length) touched=true; },{passive:true,capture:true});
+  sharedId=urlId();
+  ['wheel','touchmove','keydown'].forEach(function(ev){
+    addEventListener(ev,function(){ if(Date.now()<until) touched=true; },{passive:true,capture:true});
   });
   function stay(id){
-    var card=document.getElementById('blog-card-'+id); if(!card) return;
-    card.classList.remove('fs-hide');
-    card.classList.add('shared-highlight');
-    try{ document.documentElement.classList.remove('fs-sharing','fs-nocv'); document.documentElement.classList.add('fs-nocv'); }catch(_){}
-    card.scrollIntoView({behavior:'auto',block:'center'});
+    var card=document.getElementById('blog-card-'+id)||document.getElementById('blogs'); if(!card) return;
+    try{ card.classList.remove('fs-hide'); card.classList.add('shared-highlight'); }catch(_){}
+    var d=document.documentElement; d.classList.remove('fs-sharing'); d.classList.add('fs-nocv');
+    var r=card.getBoundingClientRect();
+    var y=Math.max(0,r.top+(window.pageYOffset||0)-Math.max(0,(innerHeight-r.height)/2));
+    window.scrollTo(0,y);
   }
   function hold(id){
-    timers.forEach(clearTimeout); timers=[]; touched=false;
-    [0,120,400,900,1800].forEach(function(ms){
+    timers.forEach(clearTimeout); timers=[]; touched=false; until=Date.now()+3500;
+    [0,60,150,300,600,1000,1500,2200,3000].forEach(function(ms){
       timers.push(setTimeout(function(){ if(!touched) stay(id); },ms));
     });
-    timers.push(setTimeout(function(){ timers=[]; },2200));
   }
+  window.addEventListener('popstate',function(){ if(Date.now()<until && sharedId!==null && !touched) hold(sharedId); });
   var prev=window.closeBlog;
   if(typeof prev==='function'){
     window.closeBlog=function(){
       var id=(typeof activeBlogId!=='undefined')?activeBlogId:null;
       var r=prev.apply(this,arguments);
-      /* shared post chhilo? tahole sei post-i thakbe */
       if(id!==null && (sharedId===null || id===sharedId)){
         if(sharedId===null) sharedId=id;
         try{ sharedPostId=id; }catch(_){}
@@ -7637,7 +7638,6 @@ html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
       return r;
     };
   }
-  /* back-stack script (fs-android-back) closeBlog-ke bare bare call kore: oto global-ta dhore */
 })();
 </script>
 </body>
