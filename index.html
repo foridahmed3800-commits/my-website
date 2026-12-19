@@ -7607,6 +7607,8 @@ html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
     return null;
   }
   sharedId=urlId();
+  /* Shared link: section gulor height age-thekei thik kore rakhi (content-visibility), noile close-er por layout bodle scroll onno section-e chole jay */
+  if(sharedId!==null){ try{ document.documentElement.classList.add('fs-nocv'); }catch(_){} }
   ['wheel','touchmove','keydown'].forEach(function(ev){
     addEventListener(ev,function(){ if(Date.now()<until) touched=true; },{passive:true,capture:true});
   });
@@ -7616,11 +7618,11 @@ html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
     var d=document.documentElement; d.classList.remove('fs-sharing'); d.classList.add('fs-nocv');
     var r=card.getBoundingClientRect();
     var y=Math.max(0,r.top+(window.pageYOffset||0)-Math.max(0,(innerHeight-r.height)/2));
-    window.scrollTo(0,y);
+    window.scrollTo({top:y,left:0,behavior:'instant'}); /* CSS html{scroll-behavior:smooth} thakleo ekdom jump hobe */
   }
   function hold(id){
     timers.forEach(clearTimeout); timers=[]; touched=false; until=Date.now()+3500;
-    [0,60,150,300,600,1000,1500,2200,3000].forEach(function(ms){
+    [0,40,100,200,350,600,900,1300,1800,2400,3000].forEach(function(ms){
       timers.push(setTimeout(function(){ if(!touched) stay(id); },ms));
     });
   }
@@ -7630,8 +7632,8 @@ html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
     window.closeBlog=function(){
       var id=(typeof activeBlogId!=='undefined')?activeBlogId:null;
       var r=prev.apply(this,arguments);
-      if(id!==null && (sharedId===null || id===sharedId)){
-        if(sharedId===null) sharedId=id;
+      /* shudhu shared link-er post-er jonno; card theke normal khola post-e kichu bodlay na */
+      if(id!==null && sharedId!==null && id===sharedId){
         try{ sharedPostId=id; }catch(_){}
         hold(id);
       }
