@@ -6951,9 +6951,24 @@ body.light-theme .comment-item p{color:#5b6b80!important}
   if(typeof o==='function') window.openBlog=function(id){
     return o.apply(this,arguments);
   };
+  /* Blog bondho korle sei blog-er card-i screen-e thakbe (onno post-e scroll hobe na).
+     Shared link-e smooth-scroll layout settle howar age cholto, tai bhul post-e giye dariye jeto. */
+  function keepCard(id){
+    var stop=false,halt=function(){stop=true;};
+    ['touchstart','wheel','keydown'].forEach(function(ev){addEventListener(ev,halt,{once:true,passive:true});});
+    var run=function(){
+      if(stop)return;
+      var el=document.getElementById('blog-card-'+id); if(!el)return;
+      var r=el.getBoundingClientRect(),vh=innerHeight||document.documentElement.clientHeight;
+      if(r.height&&(r.bottom<80||r.top>vh-80))el.scrollIntoView({block:'center',behavior:'auto'});
+    };
+    [60,300,800,1600].forEach(function(t){setTimeout(run,t);});
+  }
   if(typeof c==='function') window.closeBlog=function(){
+    var id=null;try{id=activeBlogId;}catch(_){}
     var r=c.apply(this,arguments);
     try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
+    if(id!==null&&id!==undefined)keepCard(id);
     return r;
   };
 })();
@@ -7498,6 +7513,8 @@ window.addEventListener('resize',scheduleVisibleBlogScan,{passive:true});
    - kono overlay khola na thakle Back ager moto kaj kore (home-e gele app/site theke ber hoy) */
 (function(){
   'use strict';
+  /* history.go() korle browser purano scroll position ferot dey, tai onno post-e lafiye jeto */
+  try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}
   var $=function(id){return document.getElementById(id);};
   var OV=[ /* upor theke niche: ager item-ta age bondho hobe */
     {id:'fsLb',      close:function(){var b=$('fsLbClose');if(b)b.click();}},
