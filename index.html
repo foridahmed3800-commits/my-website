@@ -7590,5 +7590,55 @@ html.fs-lite [class*="glow"],html.fs-lite [class*="blur"]{filter:none!important}
   });
 })();
 </script>
+
+<script id="fs-shared-stay">
+/* Shared link (/p/53, #blog-53 ...) theke khola post-er X (close) click korle:
+   onno blog/home-e jump korbe na; sei blog-er card-i screen-er majhkhane thakbe (highlight shoho),
+   baki blog niche/upore thakbe. User nije scroll korle ar auto-scroll korbe na. */
+(function(){
+  var sharedId=null, touched=false, timers=[];
+  function urlId(){
+    try{ if(typeof getSharedIdFromUrl==='function'){var v=getSharedIdFromUrl(); if(v!==null) return v;} }catch(_){}
+    try{
+      var m=location.pathname.match(/\/p\/(\d+)\/?$/); if(m) return Number(m[1]);
+      m=location.hash.match(/^#\/?(?:blog|post|p)[-\/=]?(\d+)\/?$/i); if(m) return Number(m[1]);
+    }catch(_){}
+    return null;
+  }
+  sharedId=urlId();   /* page shared link diye khulle ekhoni id mone rakhi */
+  ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){
+    addEventListener(ev,function(){ if(timers.length) touched=true; },{passive:true,capture:true});
+  });
+  function stay(id){
+    var card=document.getElementById('blog-card-'+id); if(!card) return;
+    card.classList.remove('fs-hide');
+    card.classList.add('shared-highlight');
+    try{ document.documentElement.classList.remove('fs-sharing','fs-nocv'); document.documentElement.classList.add('fs-nocv'); }catch(_){}
+    card.scrollIntoView({behavior:'auto',block:'center'});
+  }
+  function hold(id){
+    timers.forEach(clearTimeout); timers=[]; touched=false;
+    [0,120,400,900,1800].forEach(function(ms){
+      timers.push(setTimeout(function(){ if(!touched) stay(id); },ms));
+    });
+    timers.push(setTimeout(function(){ timers=[]; },2200));
+  }
+  var prev=window.closeBlog;
+  if(typeof prev==='function'){
+    window.closeBlog=function(){
+      var id=(typeof activeBlogId!=='undefined')?activeBlogId:null;
+      var r=prev.apply(this,arguments);
+      /* shared post chhilo? tahole sei post-i thakbe */
+      if(id!==null && (sharedId===null || id===sharedId)){
+        if(sharedId===null) sharedId=id;
+        try{ sharedPostId=id; }catch(_){}
+        hold(id);
+      }
+      return r;
+    };
+  }
+  /* back-stack script (fs-android-back) closeBlog-ke bare bare call kore: oto global-ta dhore */
+})();
+</script>
 </body>
 </html>
