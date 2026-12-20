@@ -3175,9 +3175,9 @@ img, video, iframe, canvas, svg {
   <article class="blog-dialog" role="dialog" aria-modal="true" aria-labelledby="blogModalTitle">
     <button class="blog-close" id="blogClose" aria-label="Close">×</button>
     <div class="blog-dialog-content">
+      <div id="blogDialogMedia" class="blog-dialog-media blog-dialog-media-lowered"></div>
       <span id="blogModalDate" class="blog-date"></span>
       <h2 id="blogModalTitle"></h2>
-      <div id="blogDialogMedia" class="blog-dialog-media blog-dialog-media-lowered"></div>
       <div id="blogModalBody" class="blog-full-body"></div>
       <div id="blogActions" class="blog-actions"></div>
       <div class="comment-box yt-comments">
@@ -6862,6 +6862,13 @@ html{scroll-padding-top:calc(var(--fs-header-h,72px) + 8px);}
 })();
 </script>
 
+<style id="fs-media-above-title">
+/* Read post popup: chhobi/video ekhon title-er UPORE */
+#blogModal .blog-dialog-content > #blogDialogMedia{margin:0 0 16px!important}
+#blogModal .blog-dialog-content{padding-top:18px!important}
+#blogModal .blog-dialog-content #blogDialogMedia + .blog-date,
+#blogModal .blog-dialog-content #blogDialogMedia + .fs-views{margin-top:2px}
+</style>
 <style id="fs-perf-zoom-scroll">
 /* PERF: blur + canvas + animation bondho jate zoom/scroll smooth hoy */
 .blog-modal{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,26,46,.84)!important;overscroll-behavior:contain}
