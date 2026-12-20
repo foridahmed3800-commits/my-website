@@ -4715,8 +4715,8 @@ function mediaHTML(post,modal=false){
     return `<div class="${cls}">${player}${modal?'':'<span class="blog-video-badge">▶ VIDEO</span>'}</div>`;
   }
   const imgs=imgList(post);
-  if(imgs.length>1) return `<div class="${cls} fs-gal" data-gal-post="${post.id}" data-gal-i="0"><img src="${esc(imgs[0])}" alt="${esc(post.title)}" loading="lazy" decoding="async">${galControls(imgs.length,0)}</div>`;
-  if(imgs.length===1) return `<div class="${cls}"><img src="${esc(imgs[0])}" alt="${esc(post.title)}" loading="lazy" decoding="async"></div>`;
+  if(imgs.length>1) return `<div class="${cls} fs-gal" data-gal-post="${post.id}" data-gal-i="0"><img src="${esc(imgs[0])}" alt="${esc(post.title)}" loading="lazy" decoding="async" fetchpriority="low">${galControls(imgs.length,0)}</div>`;
+  if(imgs.length===1) return `<div class="${cls}"><img src="${esc(imgs[0])}" alt="${esc(post.title)}" loading="lazy" decoding="async" fetchpriority="low"></div>`;
   return modal?'<div class="media-placeholder" style="height:100%;">FS. Journal</div>':'<div class="blog-media"><div class="media-placeholder">FS. Journal</div></div>';
 }
 
@@ -4996,7 +4996,10 @@ window.addEventListener('resize',()=>{if(window.innerWidth>860 && !document.docu
     const cols=Math.ceil(w/15);
     drops=Array.from({length:cols},()=>Math.random()*-60);
   }
+  var docEl=document.documentElement,scrollT=0;
+  addEventListener('scroll',function(){docEl.classList.add('fs-scrolling');clearTimeout(scrollT);scrollT=setTimeout(function(){docEl.classList.remove('fs-scrolling');},140);},{passive:true});
   function draw(){
+    if(docEl.hasAttribute('data-fslb')||docEl.classList.contains('fs-scrolling')||document.hidden||document.querySelector('.blog-modal.open')){if(!reduced)requestAnimationFrame(draw);return;}
     ctx.fillStyle='rgba(2,8,6,.075)';
     ctx.fillRect(0,0,w,h);
     ctx.font='10px "Space Mono",monospace';
@@ -6770,22 +6773,32 @@ html{scroll-padding-top:calc(var(--fs-header-h,72px) + 8px);}
 (function(){
   var lb=document.getElementById('fsLb'),stage=document.getElementById('fsLbStage'),img=document.getElementById('fsLbImg'),pct=document.getElementById('fsLbPct');
   var s=1,x=0,y=0,MIN=1,MAX=6,pts={},startDist=0,startS=1,lastTap=0,moved=false;
-  function apply(){
-    // keep image from being dragged completely off-screen
-    var w=img.clientWidth*s,h=img.clientHeight*s,mx=Math.max(0,(w-innerWidth)/2+80),my=Math.max(0,(h-innerHeight)/2+80);
-    if(s<=1){x=0;y=0;} else {x=Math.max(-mx,Math.min(mx,x));y=Math.max(-my,Math.min(my,y));}
-    img.style.transform='translate('+x+'px,'+y+'px) scale('+s+')';
-    pct.textContent=Math.round(s*100)+'%';
+  /* PERF: layout size ek bar measure kore cache kora hoy; prottek touch/wheel event-e na */
+  var iw=0,ih=0,sr={left:0,top:0,width:innerWidth,height:innerHeight},raf=0,lastPct='';
+  function measure(){iw=img.clientWidth;ih=img.clientHeight;sr=stage.getBoundingClientRect();}
+  function paint(){
+    raf=0;
+    img.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+s+')';
+    var t=Math.round(s*100)+'%';
+    if(t!==lastPct){lastPct=t;pct.textContent=t;}
   }
+  function apply(){
+    // keep image from being dragged completely off-screen (cached size, no layout read)
+    var w=iw*s,h=ih*s,mx=Math.max(0,(w-innerWidth)/2+80),my=Math.max(0,(h-innerHeight)/2+80);
+    if(s<=1){x=0;y=0;} else {x=Math.max(-mx,Math.min(mx,x));y=Math.max(-my,Math.min(my,y));}
+    if(!raf)raf=requestAnimationFrame(paint);   /* ek frame-e ek-i bar DOM write */
+  }
+  img.addEventListener('load',function(){measure();apply();});
   function zoomAt(ns,cx,cy){
     ns=Math.max(MIN,Math.min(MAX,ns));
-    var r=stage.getBoundingClientRect(),ox=cx-(r.left+r.width/2),oy=cy-(r.top+r.height/2),k=ns/s;
+    var ox=cx-(sr.left+sr.width/2),oy=cy-(sr.top+sr.height/2),k=ns/s;
     x=ox-(ox-x)*k;y=oy-(oy-y)*k;s=ns;apply();
   }
   function open(src,alt){
-    s=1;x=0;y=0;img.src=src;img.alt=alt||'';apply();
+    s=1;x=0;y=0;img.decoding='async';img.src=src;img.alt=alt||'';
     lb.classList.add('open');lb.setAttribute('aria-hidden','false');
     document.documentElement.setAttribute('data-fslb','1');
+    measure();apply();
   }
   function close(){
     lb.classList.remove('open');lb.setAttribute('aria-hidden','true');img.removeAttribute('src');
@@ -6802,7 +6815,7 @@ html{scroll-padding-top:calc(var(--fs-header-h,72px) + 8px);}
   document.getElementById('fsLbClose').addEventListener('click',close);
   document.getElementById('fsLbIn').addEventListener('click',function(){zoomAt(s*1.5,innerWidth/2,innerHeight/2)});
   document.getElementById('fsLbOut').addEventListener('click',function(){zoomAt(s/1.5,innerWidth/2,innerHeight/2)});
-  document.getElementById('fsLbReset').addEventListener('click',function(){s=1;x=0;y=0;apply()});
+  document.getElementById('fsLbReset').addEventListener('click',function(){s=1;x=0;y=0;apply();});
   // Esc closes viewer first (not the blog popup behind it)
   document.addEventListener('keydown',function(e){
     if(!lb.classList.contains('open'))return;
@@ -6845,10 +6858,25 @@ html{scroll-padding-top:calc(var(--fs-header-h,72px) + 8px);}
   }
   stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
   stage.addEventListener('dblclick',function(e){e.preventDefault()});
-  window.addEventListener('resize',function(){if(lb.classList.contains('open'))apply()});
+  window.addEventListener('resize',function(){if(lb.classList.contains('open')){measure();apply();}});
 })();
 </script>
 
+<style id="fs-perf-zoom-scroll">
+/* PERF: blur + canvas + animation bondho jate zoom/scroll smooth hoy */
+.blog-modal{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,26,46,.84)!important;overscroll-behavior:contain}
+.blog-video-badge{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,26,46,.9)!important}
+html[data-fslb],html[data-fslb] body{overflow:hidden!important}
+html[data-fslb] header,html[data-fslb] .qq-header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-fslb] #fsMatrixCanvas{display:none!important}
+html[data-fslb] *{animation-play-state:paused!important}
+html.fs-scrolling *{animation-play-state:paused!important}
+html.fs-scrolling .blog-card{transition:none!important}
+html.fs-scrolling header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#fsLb{overscroll-behavior:contain}
+#fsLbImg{backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:none!important}
+.blog-media img,#blogDialogMedia img{content-visibility:auto}
+</style>
 <style id="fs-shared-css">
 /* Popup background light (cream/white) -- tai dark text */
 .comment-box h3,.blog-dialog .comment-box h3{color:var(--navy)!important}
