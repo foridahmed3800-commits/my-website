@@ -3759,7 +3759,7 @@ If you've scanned an image in the Digital Forensics Lab below, real file data wi
         <div class="v8-video-wrap" id="v8MakkahPlayerWrap">
           <span class="v8-hd-badge">● LIVE • HD</span>
           <video id="v8MakkahVideo" muted playsinline autoplay controls preload="auto" style="width:100%;height:100%;background:#000;display:none"></video>
-          <iframe id="v8MakkahIframe" src="about:blank" title="Makkah Live HD" loading="eager" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+          <iframe id="v8MakkahIframe" sandbox="allow-scripts allow-same-origin allow-presentation" src="about:blank" title="Makkah Live HD" loading="eager" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
           <button id="v8MakkahPause" class="v8-video-pause" type="button" aria-label="Pause Makkah live">⏸ Pause Live</button>
         </div>
         <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -4700,7 +4700,7 @@ function mediaHTML(post,modal=false){
       // FB Lite / Messenger / Instagram: in-app browser autoplay block kore, tai thumbnail-click + abar player-click (2 click) hoto.
       // Ekhane sorasori real YouTube player dekhai: user-er 1 tap-i YouTube-er play button-e pore, video chole.
       const origin=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
-      player=`<iframe src="https://www.youtube.com/embed/${esc(id)}?rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}" title="${esc(post.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`;
+      player=`<iframe sandbox="allow-scripts allow-same-origin allow-presentation" src="https://www.youtube.com/embed/${esc(id)}?rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin}" title="${esc(post.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`;
     } else if(id){
       // Fast path: YouTube iframe is heavy (~1MB each). Cards show a lightweight
       // thumbnail + play button; the real player loads only on click.
@@ -4724,6 +4724,7 @@ function mediaHTML(post,modal=false){
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('.yt-facade'); if(!b)return;
   const f=document.createElement('iframe');
+  f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation'); // YouTube-e chole jawa block
   f.src=ytEmbedSrc(b.dataset.yt);
   f.title=b.getAttribute('aria-label')||'YouTube video';
   f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
