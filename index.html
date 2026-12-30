@@ -7549,5 +7549,26 @@ loadViews();
   sync();
 })();
 </script>
+<script id="fs-media-session">
+/* Lock screen / notification-e play-pause (site-er nijer audio/video; YouTube na) */
+(function(){
+  if(!('mediaSession' in navigator))return;
+  var ms=navigator.mediaSession,cur=null;
+  function set(m){
+    if(m.muted||!m.volume)return;
+    cur=m;
+    var h=m.closest('#blogModal')&&document.getElementById('blogModalTitle');
+    try{ms.metadata=new MediaMetadata({title:(h&&h.textContent)||m.title||document.title,artist:'FS.Security Studio'});}catch(e){}
+    ms.playbackState='playing';
+    try{
+      ms.setActionHandler('play',function(){if(cur)cur.play().catch(function(){})});
+      ms.setActionHandler('pause',function(){if(cur)cur.pause()});
+    }catch(e){}
+  }
+  document.addEventListener('play',function(e){set(e.target)},true);
+  document.addEventListener('volumechange',function(e){if(!e.target.paused)set(e.target)},true);
+  document.addEventListener('pause',function(e){if(e.target===cur)ms.playbackState='paused'},true);
+})();
+</script>
 </body>
 </html>
