@@ -4710,7 +4710,7 @@ function mediaHTML(post,modal=false){
       const embedUrl=toEmbedUrl(post.video);
       player=embedUrl
         ? `<iframe src="${esc(embedUrl)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`
-        : `<video controls preload="none" src="${esc(post.video)}"></video>`;
+        : `<video controls playsinline preload="${modal?'auto':'metadata'}" src="${esc(post.video)}"></video>`;
     }
     return `<div class="${cls}">${player}${modal?'':'<span class="blog-video-badge">▶ VIDEO</span>'}</div>`;
   }
@@ -7406,7 +7406,7 @@ window.renderBlogs=function(){var r=_render.apply(this,arguments);try{enhance();
 var _open=window.openBlog;
 if(typeof _open==='function')window.openBlog=function(id){
   var r=_open.apply(this,arguments);
-  try{if(postById(id))decorateModal(id);}catch(e){console.error('blog-plus',e);}
+  try{if(postById(id)){decorateModal(id);countView(id);}}catch(e){console.error('blog-plus',e);} /* post khulleo view gona hobe */
   return r;
 };
 
