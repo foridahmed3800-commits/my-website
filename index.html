@@ -6986,12 +6986,12 @@ body.light-theme .comment-item p{color:#5b6b80!important}
   var o=window.openBlog, c=window.closeBlog;
   if(typeof o==='function') window.openBlog=function(id){
     var r=o.apply(this,arguments);
-    try{history.replaceState(null,'',location.pathname+location.search+'#blog-'+id);}catch(e){}
+    try{history.replaceState(history.state,'',location.pathname+location.search+'#blog-'+id);}catch(e){}
     return r;
   };
   if(typeof c==='function') window.closeBlog=function(){
     var r=c.apply(this,arguments);
-    try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+    try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
     return r;
   };
 })();
@@ -7497,5 +7497,53 @@ loadViews();
 })();
 </script>
 
+<script id="fs-back-button">
+/* Mobile back button: age khola popup/menu bondho hobe, website theke ber hobe na */
+(function(){
+  function el(i){return document.getElementById(i)}
+  function tap(i){var b=el(i);if(b)b.click()}
+  var layers={
+    mobileMenu:function(){if(typeof setMenu==='function')setMenu(false)},
+    blogModal:function(){if(typeof closeBlog==='function')closeBlog()},
+    fsFind:function(){el('fsFind').classList.remove('open')},
+    v8AdminModal:function(){el('v8AdminModal').classList.remove('open')},
+    fsLb:function(){tap('fsLbClose')}
+  };
+  var stack=[],busy=false,pending='';
+  function depth(){return (history.state&&history.state.fsDepth)||0}
+  function sync(){
+    if(busy)return;
+    var d=depth(),n=stack.length;
+    if(n>d){
+      var url=location.href;
+      if(d===0&&/#(blog|post|p)[-\/=]?\d+\/?$/i.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
+      while(d<n)history.pushState({fsDepth:++d},'',url);
+    }else if(n<d){busy=true;history.go(n-d);}
+    else if(pending){var h=pending;pending='';if(location.hash===h){var t=el(h.slice(1));if(t)t.scrollIntoView();}else location.hash=h;}
+  }
+  function check(id){
+    var open=el(id).classList.contains('open'),i=stack.indexOf(id);
+    if(open&&i<0)stack.push(id);else if(!open&&i>=0)stack.splice(i,1);
+  }
+  Object.keys(layers).forEach(function(id){
+    var e=el(id);if(!e)return;
+    new MutationObserver(function(){check(id);sync();}).observe(e,{attributes:true,attributeFilter:['class']});
+    check(id);
+  });
+  window.addEventListener('popstate',function(){
+    if(busy){busy=false;sync();return;}
+    var d=depth();
+    if(d>stack.length){history.back();return;}
+    while(stack.length>d){var id=stack.pop();layers[id]();}
+  });
+  /* menu-r link: age menu-r history muche, tarpor section-e jabe */
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('#mobileMenu a[href^="#"]');
+    if(!a||stack.indexOf('mobileMenu')<0||a.getAttribute('href').length<2)return;
+    e.preventDefault();pending=a.getAttribute('href');layers.mobileMenu();
+  },true);
+  sync();
+})();
+</script>
 </body>
 </html>
