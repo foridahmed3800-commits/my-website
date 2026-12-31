@@ -7617,5 +7617,14 @@ loadViews();
   document.querySelectorAll('section,footer').forEach(function(el){io.observe(el);});
 })();
 </script>
+<style id="fs-photo-natural-ratio">
+/* Facebook-er moto: chhobi nijer ratio-te dekhabe, kata porbe na. Onek lomba hole uchchota shimito thakbe. */
+html body #blogGrid .blog-media:has(img),
+html body #blogDialogMedia.blog-dialog-media:has(img),
+html body #blogDialogMedia.blog-dialog-media:has(img) > div{width:100%!important;aspect-ratio:auto!important;height:auto!important;max-height:none!important;background:#0b1220!important}
+html body #blogGrid .blog-media:has(img) img,
+html body #blogDialogMedia.blog-dialog-media:has(img) img{position:static!important;display:block!important;width:100%!important;height:auto!important;max-height:min(125vw,600px)!important;object-fit:contain!important;margin:0 auto!important;content-visibility:visible!important}
+html body #blogGrid{align-items:start}
+</style>
 </body>
 </html>
