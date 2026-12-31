@@ -7025,9 +7025,7 @@ window.fsCleanPostUrl=function(){
   var o=window.openBlog, c=window.closeBlog;
   if(typeof o==='function') window.openBlog=function(id){
     var r=o.apply(this,arguments);
-    try{var u=new URL(location.href);['blog','p','id','b'].forEach(function(k){u.searchParams.delete(k)});u.searchParams.set('post',id);u.hash='blog-'+id;
-      /* location.replace = asol navigation (reload hoy na), tai Facebook-er browser-o notun thikana dhorte pare */
-      if(u.href!==location.href)location.replace(u.href);}catch(e){}
+    try{var u=new URL(location.href);['blog','p','id','b'].forEach(function(k){u.searchParams.delete(k)});u.searchParams.set('post',id);u.hash='';history.replaceState(history.state,'',u.href);}catch(e){}
     return r;
   };
   if(typeof c==='function') window.closeBlog=function(){
@@ -7634,10 +7632,6 @@ html body #blogDialogMedia.blog-dialog-media:has(img) > div{width:100%!important
 html body #blogGrid .blog-media:has(img) img,
 html body #blogDialogMedia.blog-dialog-media:has(img) img{position:static!important;display:block!important;width:100%!important;height:auto!important;max-height:min(125vw,600px)!important;object-fit:contain!important;margin:0 auto!important;content-visibility:visible!important}
 html body #blogGrid{align-items:start}
-</style>
-<style id="fs-views-right">
-html body #blogModal #fsModalViews{float:right;margin:0!important}
-html body #blogModal #blogModalTitle{clear:both}
 </style>
 </body>
 </html>
