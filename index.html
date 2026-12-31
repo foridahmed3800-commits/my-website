@@ -7581,5 +7581,20 @@ loadViews();
   document.addEventListener('pause',function(e){if(e.target===cur)ms.playbackState='paused'},true);
 })();
 </script>
+<style id="fs-smooth-css">
+/* Mobile-e blur bhari, tai bondho */
+@media (pointer:coarse){*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+/* Screen-er baire thaka onsher animation thamano */
+.fs-offscreen,.fs-offscreen *,.fs-offscreen *::before,.fs-offscreen *::after{animation-play-state:paused!important}
+</style>
+<script id="fs-smooth-js">
+(function(){
+  if(!('IntersectionObserver' in window))return;
+  var io=new IntersectionObserver(function(list){
+    list.forEach(function(e){e.target.classList.toggle('fs-offscreen',!e.isIntersecting);});
+  },{rootMargin:'200px'});
+  document.querySelectorAll('section,footer').forEach(function(el){io.observe(el);});
+})();
+</script>
 </body>
 </html>
