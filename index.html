@@ -6776,19 +6776,30 @@ html{scroll-padding-top:calc(var(--fs-header-h,72px) + 8px);}
   var s=1,x=0,y=0,MIN=1,MAX=6,pts={},startDist=0,startS=1,lastTap=0,moved=false;
   /* PERF: layout size ek bar measure kore cache kora hoy; prottek touch/wheel event-e na */
   var iw=0,ih=0,sr={left:0,top:0,width:innerWidth,height:innerHeight},raf=0,lastPct='';
-  /* zoom-e scale() na kore asol width/height baranO hoy, tai browser original pixel theke notun kore akbe (ghola hoy na) */
-  function unsize(){['width','height','max-width','max-height','flex'].forEach(function(k){img.style.removeProperty(k)});}
-  function measure(){unsize();iw=img.clientWidth;ih=img.clientHeight;sr=stage.getBoundingClientRect();}
+  /* Zoom cholar somoy shudhu transform (GPU, layout lage na). Angul thamle ek bar asol width/height boshano hoy, tai chhobi sharp thake. */
+  var cs=1,timer=0;   /* cs = ekhon layout-e je scale boshano ache */
+  function unsize(){['width','height','max-width','max-height','flex','will-change'].forEach(function(k){img.style.removeProperty(k)});cs=1;}
+  function measure(){unsize();img.style.transform='';iw=img.clientWidth;ih=img.clientHeight;sr=stage.getBoundingClientRect();}
+  function move(){img.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+(s/cs)+')';}
   function paint(){
     raf=0;
-    if(s>1.001&&iw&&ih){
+    if(Math.abs(s-cs)>0.001)img.style.willChange='transform';
+    move();
+    var t=Math.round(s*100)+'%';
+    if(t!==lastPct){lastPct=t;pct.textContent=t;}
+    clearTimeout(timer);timer=setTimeout(commit,200);
+  }
+  function commit(){
+    if(!lb.classList.contains('open')||!iw||!ih)return;
+    if(Object.keys(pts).length){timer=setTimeout(commit,200);return;}
+    if(Math.abs(s-cs)<0.001)return;
+    if(s>1.001){
       var set=function(k,v){img.style.setProperty(k,v,'important')};
       set('max-width','none');set('max-height','none');set('flex','0 0 auto');
       set('width',(iw*s)+'px');set('height',(ih*s)+'px');
+      img.style.removeProperty('will-change');cs=s;
     }else unsize();
-    img.style.transform='translate('+x+'px,'+y+'px)';
-    var t=Math.round(s*100)+'%';
-    if(t!==lastPct){lastPct=t;pct.textContent=t;}
+    move();
   }
   function apply(){
     // keep image from being dragged completely off-screen (cached size, no layout read)
@@ -6809,7 +6820,7 @@ html{scroll-padding-top:calc(var(--fs-header-h,72px) + 8px);}
     measure();apply();
   }
   function close(){
-    lb.classList.remove('open');lb.setAttribute('aria-hidden','true');img.removeAttribute('src');
+    clearTimeout(timer);pts={};lb.classList.remove('open');lb.setAttribute('aria-hidden','true');img.removeAttribute('src');
     document.documentElement.removeAttribute('data-fslb');
   }
   // open on click of blog images (cards + post popup)
