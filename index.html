@@ -4386,7 +4386,8 @@ async function syncRemotePosts(){
         res.data.forEach(r=>{
           const img=r.image||'';
           const post=blogs.find(b=>b.id===Number(r.id));
-          if(post&&post.image!==img){post.image=img;changed=true;}
+          if(post&&post.image!==img){post.image=img;changed=true;
+            if(activeBlogId===post.id&&!post.video)document.getElementById('blogDialogMedia').innerHTML=mediaHTML(post,true);}
           const row=remote.find(p=>p.id===r.id);if(row)row.image=img;
         });
         if(changed)renderBlogs();
@@ -7013,17 +7014,23 @@ body.light-theme .comment-item p{color:#5b6b80!important}
 </script>
 
 <script id="fs-keep-post-open">
+window.fsCleanPostUrl=function(){
+  var u=new URL(location.href);
+  ['post','blog','p','id','b'].forEach(function(k){u.searchParams.delete(k)});
+  if(/^#\/?(blog|post|p)[-\/=]?\d+\/?$/i.test(u.hash))u.hash='';
+  if(u.href!==location.href)history.replaceState(history.state,'',u.href);
+};
 /* Browser jodi page refresh kore dey (pull-to-refresh / memory), tobuo khola post abar khule jabe, home-e jabe na */
 (function(){
   var o=window.openBlog, c=window.closeBlog;
   if(typeof o==='function') window.openBlog=function(id){
     var r=o.apply(this,arguments);
-    try{history.replaceState(history.state,'',location.pathname+location.search+'#blog-'+id);}catch(e){}
+    try{var u=new URL(location.href);['blog','p','id','b'].forEach(function(k){u.searchParams.delete(k)});u.searchParams.set('post',id);u.hash='';history.replaceState(history.state,'',u.href);}catch(e){}
     return r;
   };
   if(typeof c==='function') window.closeBlog=function(){
     var r=c.apply(this,arguments);
-    try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
+    try{window.fsCleanPostUrl();}catch(e){}
     return r;
   };
 })();
@@ -7548,7 +7555,7 @@ loadViews();
     var d=depth(),n=stack.length;
     if(n>d){
       var url=location.href;
-      if(d===0&&/#(blog|post|p)[-\/=]?\d+\/?$/i.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
+      if(d===0&&window.fsCleanPostUrl)window.fsCleanPostUrl();
       if(stack[0]!=='mobileMenu')history.scrollRestoration='manual';
       while(d<n)history.pushState({fsDepth:++d},'',url);
     }else if(n<d){busy=true;history.go(n-d);}
