@@ -4365,14 +4365,35 @@ async function syncRemotePosts(){
   renderBlogs();
   tryOpenSharedPost();
   try{
-    const {data,error}=await sb.from('blog_posts').select('id,date,title,video,image,link,body').eq('published',true).order('id',{ascending:false});
+    /* 1) age shudhu lekha ano (halka), jate blog sathe sathe dekha jay */
+    const {data,error}=await sb.from('blog_posts').select('id,date,title,video,link,body').eq('published',true).order('id',{ascending:false});
     if(error)throw error;
-    const remote=data||[];
+    const old=new Map(blogs.map(b=>[b.id,b.image]));
+    const remote=(data||[]).map(p=>Object.assign({},p,{image:old.get(Number(p.id))||''}));
     const remoteIds=new Set(remote.map(p=>Number(p.id)));
     const keep=blogs.filter(b=>BASE_POST_IDS.has(b.id)||remoteIds.has(b.id));
     blogs.splice(0,blogs.length,...keep);
     mergePosts(remote);
-    try{localStorage.setItem(BLOGS_CACHE_KEY,JSON.stringify(remote));}catch(_){}
+    blogs.forEach(b=>{if(!blogState[b.id])blogState[b.id]=emptyState();});
+    renderBlogs();
+    /* 2) tarpor chhobi, ekbare 3 ta kore, notun post age. Lekha-r jonno opekkha korte hoy na */
+    (async function(){
+      for(let i=0;i<remote.length;i+=3){
+        const ids=remote.slice(i,i+3).map(p=>p.id);
+        const res=await sb.from('blog_posts').select('id,image').in('id',ids);
+        if(res.error)throw res.error;
+        let changed=false;
+        res.data.forEach(r=>{
+          const img=r.image||'';
+          const post=blogs.find(b=>b.id===Number(r.id));
+          if(post&&post.image!==img){post.image=img;changed=true;}
+          const row=remote.find(p=>p.id===r.id);if(row)row.image=img;
+        });
+        if(changed)renderBlogs();
+      }
+      try{localStorage.setItem(BLOGS_CACHE_KEY,JSON.stringify(remote));}
+      catch(_){try{localStorage.setItem(BLOGS_CACHE_KEY,JSON.stringify(remote.map(p=>Object.assign({},p,{image:''}))));}catch(__){}}
+    })().catch(e=>console.error('Could not load blog images:',e));
   }catch(e){console.error('Could not load live blog posts:',e);}
   renderBlogs();
   tryOpenSharedPost();
